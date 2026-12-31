@@ -1,7 +1,6 @@
-__pycache__/
-*.py[cod]
-.venv/
-venv/
+node_modules/
+dist/
+.bun-cache/
 .env
 .env.*
 !.env.example
@@ -9,10 +8,6 @@ venv/
 *.sqlite3-*
 logs/
 *.log
-.coverage
-htmlcov/
-.pytest_cache/
-.ruff_cache/
 .idea/
 .vscode/
 .DS_Store

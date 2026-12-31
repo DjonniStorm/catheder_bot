@@ -1,10 +1,9 @@
 * text=auto
-*.py text eol=lf
 *.html text eol=lf
 *.md text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
-*.ps1 text eol=crlf
 .gitignore text eol=lf
 .gitattributes text eol=lf
 .editorconfig text eol=lf
+/.githooks/pre-commit text eol=lf

@@ -1,0 +1,29 @@
+{
+  "name": "catheder-bot",
+  "private": true,
+  "packageManager": "bun@1.4.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter @catheder/web dev",
+    "build": "bun run --filter @catheder/web build",
+    "lint": "bun --bun eslint . --max-warnings=0",
+    "format": "bun --bun prettier --write \"{apps,packages}/**/*.{ts,svelte,css,html,json}\" \"tools/**/*.mjs\" eslint.config.mjs prettier.config.mjs package.json",
+    "format:check": "bun --bun prettier --check \"{apps,packages}/**/*.{ts,svelte,css,html,json}\" \"tools/**/*.mjs\" eslint.config.mjs prettier.config.mjs package.json",
+    "check:commit": "bun run lint && bun run format:check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^22",
+    "eslint": "^9",
+    "eslint-plugin-svelte": "^3.25.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript-eslint": "^8.79.0"
+  }
+}

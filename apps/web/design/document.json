@@ -1,0 +1,2611 @@
+{
+  "name": "Новости кафедры · концепт панели",
+  "document": {
+    "id": "0:0",
+    "name": "Document",
+    "type": "DOCUMENT",
+    "children": [
+      {
+        "id": "0:1",
+        "name": "Тёмная и светлая темы",
+        "type": "CANVAS",
+        "children": [
+          {
+            "id": "2:28",
+            "name": "Тёмная · панель",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+              "x": 0,
+              "y": 0,
+              "width": 1200,
+              "height": 584
+            },
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.08627450980392157,
+                  "g": 0.08627450980392157,
+                  "b": 0.09411764705882353,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "2:1",
+                "name": "Новости кафедры",
+                "type": "TEXT",
+                "characters": "Новости кафедры",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 30,
+                  "width": 500,
+                  "height": 39.199999999999996
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 28,
+                  "lineHeightPx": 39.199999999999996,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:3",
+                "name": "Button / Настройки Telegram",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 974,
+                  "y": 35,
+                  "width": 186,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:4",
+                "name": "Настройки Telegram",
+                "type": "TEXT",
+                "characters": "Настройки Telegram",
+                "absoluteBoundingBox": {
+                  "x": 986,
+                  "y": 46,
+                  "width": 162,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:5",
+                "name": "Карточка / Опрос сайта",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 115,
+                  "width": 1120,
+                  "height": 104
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:6",
+                "name": "Опрос сайта",
+                "type": "TEXT",
+                "characters": "Опрос сайта",
+                "absoluteBoundingBox": {
+                  "x": 58,
+                  "y": 135,
+                  "width": 250,
+                  "height": 25.2
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 18,
+                  "lineHeightPx": 25.2,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:7",
+                "name": "Первой успешной проверки ещё не было",
+                "type": "TEXT",
+                "characters": "Первой успешной проверки ещё не было",
+                "absoluteBoundingBox": {
+                  "x": 58,
+                  "y": 167,
+                  "width": 650,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:8",
+                "name": "Button / Проверить сайт",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 988,
+                  "y": 145,
+                  "width": 152,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.615686274509804,
+                      "g": 0.7490196078431373,
+                      "b": 0.5607843137254902,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6
+              },
+              {
+                "id": "2:9",
+                "name": "Проверить сайт",
+                "type": "TEXT",
+                "characters": "Проверить сайт",
+                "absoluteBoundingBox": {
+                  "x": 1000,
+                  "y": 156,
+                  "width": 128,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.08627450980392157,
+                      "g": 0.08627450980392157,
+                      "b": 0.09411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:10",
+                "name": "Очередь публикаций",
+                "type": "TEXT",
+                "characters": "Очередь публикаций",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 255,
+                  "width": 560,
+                  "height": 30.799999999999997
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 22,
+                  "lineHeightPx": 30.799999999999997,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:11",
+                "name": "Таблица / Публикации",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 298,
+                  "width": 1120,
+                  "height": 128
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:27",
+                "name": "Автопубликация выключена",
+                "type": "TEXT",
+                "characters": "Автопубликация выключена",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 451,
+                  "width": 370,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:2",
+                "name": "Новые публикации появятся здесь после проверки сайта.",
+                "type": "TEXT",
+                "characters": "Новые публикации появятся здесь после проверки сайта.",
+                "absoluteBoundingBox": {
+                  "x": 58,
+                  "y": 319,
+                  "width": 650,
+                  "height": 22
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              }
+            ]
+          },
+          {
+            "id": "3:28",
+            "name": "Светло-зелёная · панель",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+              "x": 1240,
+              "y": 0,
+              "width": 1200,
+              "height": 584
+            },
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.9176470588235294,
+                  "g": 0.9647058823529412,
+                  "b": 0.9254901960784314,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "3:1",
+                "name": "Новости кафедры",
+                "type": "TEXT",
+                "characters": "Новости кафедры",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 30,
+                  "width": 500,
+                  "height": 39.199999999999996
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 28,
+                  "lineHeightPx": 39.199999999999996,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:3",
+                "name": "Button / Настройки Telegram",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 2214,
+                  "y": 35,
+                  "width": 186,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:4",
+                "name": "Настройки Telegram",
+                "type": "TEXT",
+                "characters": "Настройки Telegram",
+                "absoluteBoundingBox": {
+                  "x": 2226,
+                  "y": 46,
+                  "width": 162,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:5",
+                "name": "Карточка / Опрос сайта",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 115,
+                  "width": 1120,
+                  "height": 104
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:6",
+                "name": "Опрос сайта",
+                "type": "TEXT",
+                "characters": "Опрос сайта",
+                "absoluteBoundingBox": {
+                  "x": 1298,
+                  "y": 135,
+                  "width": 250,
+                  "height": 25.2
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 18,
+                  "lineHeightPx": 25.2,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:7",
+                "name": "Первой успешной проверки ещё не было",
+                "type": "TEXT",
+                "characters": "Первой успешной проверки ещё не было",
+                "absoluteBoundingBox": {
+                  "x": 1298,
+                  "y": 167,
+                  "width": 650,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:8",
+                "name": "Button / Проверить сайт",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 2228,
+                  "y": 145,
+                  "width": 152,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.13333333333333333,
+                      "g": 0.38823529411764707,
+                      "b": 0.2549019607843137,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6
+              },
+              {
+                "id": "3:9",
+                "name": "Проверить сайт",
+                "type": "TEXT",
+                "characters": "Проверить сайт",
+                "absoluteBoundingBox": {
+                  "x": 2240,
+                  "y": 156,
+                  "width": 128,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 1,
+                      "g": 1,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:10",
+                "name": "Очередь публикаций",
+                "type": "TEXT",
+                "characters": "Очередь публикаций",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 255,
+                  "width": 560,
+                  "height": 30.799999999999997
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 22,
+                  "lineHeightPx": 30.799999999999997,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:11",
+                "name": "Таблица / Публикации",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 298,
+                  "width": 1120,
+                  "height": 128
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:27",
+                "name": "Автопубликация выключена",
+                "type": "TEXT",
+                "characters": "Автопубликация выключена",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 451,
+                  "width": 370,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:2",
+                "name": "Новые публикации появятся здесь после проверки сайта.",
+                "type": "TEXT",
+                "characters": "Новые публикации появятся здесь после проверки сайта.",
+                "absoluteBoundingBox": {
+                  "x": 1298,
+                  "y": 319,
+                  "width": 650,
+                  "height": 22
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              }
+            ]
+          },
+          {
+            "id": "2:53",
+            "name": "Тёмная · телефон",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+              "x": 0,
+              "y": 620,
+              "width": 390,
+              "height": 714
+            },
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.08627450980392157,
+                  "g": 0.08627450980392157,
+                  "b": 0.09411764705882353,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "2:29",
+                "name": "Новости кафедры",
+                "type": "TEXT",
+                "characters": "Новости кафедры",
+                "absoluteBoundingBox": {
+                  "x": 16,
+                  "y": 645,
+                  "width": 358,
+                  "height": 36.4
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 26,
+                  "lineHeightPx": 36.4,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:31",
+                "name": "Карточка / Опрос сайта",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 16,
+                  "y": 724,
+                  "width": 358,
+                  "height": 150
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:32",
+                "name": "Опрос сайта",
+                "type": "TEXT",
+                "characters": "Опрос сайта",
+                "absoluteBoundingBox": {
+                  "x": 32,
+                  "y": 740,
+                  "width": 326,
+                  "height": 25.2
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 18,
+                  "lineHeightPx": 25.2,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:33",
+                "name": "Первой успешной проверки ещё не было",
+                "type": "TEXT",
+                "characters": "Первой успешной проверки ещё не было",
+                "absoluteBoundingBox": {
+                  "x": 32,
+                  "y": 771,
+                  "width": 326,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:35",
+                "name": "Button / Проверить сайт",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 32,
+                  "y": 818,
+                  "width": 326,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.615686274509804,
+                      "g": 0.7490196078431373,
+                      "b": 0.5607843137254902,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6
+              },
+              {
+                "id": "2:36",
+                "name": "Проверить сайт",
+                "type": "TEXT",
+                "characters": "Проверить сайт",
+                "absoluteBoundingBox": {
+                  "x": 44,
+                  "y": 829,
+                  "width": 302,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.08627450980392157,
+                      "g": 0.08627450980392157,
+                      "b": 0.09411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:37",
+                "name": "Очередь публикаций",
+                "type": "TEXT",
+                "characters": "Очередь публикаций",
+                "absoluteBoundingBox": {
+                  "x": 16,
+                  "y": 898,
+                  "width": 358,
+                  "height": 30.799999999999997
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 22,
+                  "lineHeightPx": 30.799999999999997,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:38",
+                "name": "Список / Публикации",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 16,
+                  "y": 943,
+                  "width": 358,
+                  "height": 132
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:50",
+                "name": "Автопубликация выключена",
+                "type": "TEXT",
+                "characters": "Автопубликация выключена",
+                "absoluteBoundingBox": {
+                  "x": 16,
+                  "y": 1099,
+                  "width": 350,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:51",
+                "name": "Button / Настройки Telegram",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 16,
+                  "y": 1135,
+                  "width": 358,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:52",
+                "name": "Настройки Telegram",
+                "type": "TEXT",
+                "characters": "Настройки Telegram",
+                "absoluteBoundingBox": {
+                  "x": 28,
+                  "y": 1146,
+                  "width": 334,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:30",
+                "name": "Новые публикации появятся здесь после проверки сайта.",
+                "type": "TEXT",
+                "characters": "Новые публикации появятся здесь после проверки сайта.",
+                "absoluteBoundingBox": {
+                  "x": 34,
+                  "y": 965,
+                  "width": 322,
+                  "height": 22
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              }
+            ]
+          },
+          {
+            "id": "3:53",
+            "name": "Светло-зелёная · телефон",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+              "x": 1240,
+              "y": 620,
+              "width": 390,
+              "height": 714
+            },
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.9176470588235294,
+                  "g": 0.9647058823529412,
+                  "b": 0.9254901960784314,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "3:29",
+                "name": "Новости кафедры",
+                "type": "TEXT",
+                "characters": "Новости кафедры",
+                "absoluteBoundingBox": {
+                  "x": 1256,
+                  "y": 645,
+                  "width": 358,
+                  "height": 36.4
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 26,
+                  "lineHeightPx": 36.4,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:31",
+                "name": "Карточка / Опрос сайта",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1256,
+                  "y": 724,
+                  "width": 358,
+                  "height": 150
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:32",
+                "name": "Опрос сайта",
+                "type": "TEXT",
+                "characters": "Опрос сайта",
+                "absoluteBoundingBox": {
+                  "x": 1272,
+                  "y": 740,
+                  "width": 326,
+                  "height": 25.2
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 18,
+                  "lineHeightPx": 25.2,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:33",
+                "name": "Первой успешной проверки ещё не было",
+                "type": "TEXT",
+                "characters": "Первой успешной проверки ещё не было",
+                "absoluteBoundingBox": {
+                  "x": 1272,
+                  "y": 771,
+                  "width": 326,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:35",
+                "name": "Button / Проверить сайт",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1272,
+                  "y": 818,
+                  "width": 326,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.13333333333333333,
+                      "g": 0.38823529411764707,
+                      "b": 0.2549019607843137,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6
+              },
+              {
+                "id": "3:36",
+                "name": "Проверить сайт",
+                "type": "TEXT",
+                "characters": "Проверить сайт",
+                "absoluteBoundingBox": {
+                  "x": 1284,
+                  "y": 829,
+                  "width": 302,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 1,
+                      "g": 1,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:37",
+                "name": "Очередь публикаций",
+                "type": "TEXT",
+                "characters": "Очередь публикаций",
+                "absoluteBoundingBox": {
+                  "x": 1256,
+                  "y": 898,
+                  "width": 358,
+                  "height": 30.799999999999997
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 22,
+                  "lineHeightPx": 30.799999999999997,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:38",
+                "name": "Список / Публикации",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1256,
+                  "y": 943,
+                  "width": 358,
+                  "height": 132
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:50",
+                "name": "Автопубликация выключена",
+                "type": "TEXT",
+                "characters": "Автопубликация выключена",
+                "absoluteBoundingBox": {
+                  "x": 1256,
+                  "y": 1099,
+                  "width": 350,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:51",
+                "name": "Button / Настройки Telegram",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1256,
+                  "y": 1135,
+                  "width": 358,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:52",
+                "name": "Настройки Telegram",
+                "type": "TEXT",
+                "characters": "Настройки Telegram",
+                "absoluteBoundingBox": {
+                  "x": 1268,
+                  "y": 1146,
+                  "width": 334,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:30",
+                "name": "Новые публикации появятся здесь после проверки сайта.",
+                "type": "TEXT",
+                "characters": "Новые публикации появятся здесь после проверки сайта.",
+                "absoluteBoundingBox": {
+                  "x": 1274,
+                  "y": 965,
+                  "width": 322,
+                  "height": 22
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              }
+            ]
+          },
+          {
+            "id": "2:70",
+            "name": "Тёмная · настройки Telegram",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+              "x": 430,
+              "y": 620,
+              "width": 560,
+              "height": 530
+            },
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.08627450980392157,
+                  "g": 0.08627450980392157,
+                  "b": 0.09411764705882353,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "2:54",
+                "name": "Dialog / Настройки",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 454,
+                  "y": 644,
+                  "width": 512,
+                  "height": 464
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:55",
+                "name": "Настройки Telegram",
+                "type": "TEXT",
+                "characters": "Настройки Telegram",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 668,
+                  "width": 464,
+                  "height": 30.799999999999997
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 22,
+                  "lineHeightPx": 30.799999999999997,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:56",
+                "name": "Канал",
+                "type": "TEXT",
+                "characters": "Канал",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 724,
+                  "width": 455,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:57",
+                "name": "Input / Канал",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 749,
+                  "width": 464,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.4666666666666667,
+                      "g": 0.49019607843137253,
+                      "b": 0.4627450980392157,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:58",
+                "name": "@имя_канала",
+                "type": "TEXT",
+                "characters": "@имя_канала",
+                "absoluteBoundingBox": {
+                  "x": 490,
+                  "y": 761,
+                  "width": 430,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:59",
+                "name": "Токен бота",
+                "type": "TEXT",
+                "characters": "Токен бота",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 815,
+                  "width": 455,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:60",
+                "name": "Input / Токен",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 840,
+                  "width": 464,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.4666666666666667,
+                      "g": 0.49019607843137253,
+                      "b": 0.4627450980392157,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:61",
+                "name": "Токен от BotFather",
+                "type": "TEXT",
+                "characters": "Токен от BotFather",
+                "absoluteBoundingBox": {
+                  "x": 490,
+                  "y": 852,
+                  "width": 430,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:62",
+                "name": "Автопубликация",
+                "type": "TEXT",
+                "characters": "Автопубликация",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 924,
+                  "width": 350,
+                  "height": 22.4
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 16,
+                  "lineHeightPx": 22.4,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:63",
+                "name": "Выключена",
+                "type": "TEXT",
+                "characters": "Выключена",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 952,
+                  "width": 365,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.6823529411764706,
+                      "g": 0.7137254901960784,
+                      "b": 0.6745098039215687,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:64",
+                "name": "Switch / Выключен",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 898,
+                  "y": 926,
+                  "width": 44,
+                  "height": 24
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.4666666666666667,
+                      "g": 0.49019607843137253,
+                      "b": 0.4627450980392157,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 12
+              },
+              {
+                "id": "2:65",
+                "name": "Switch / Бегунок",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 902,
+                  "y": 930,
+                  "width": 16,
+                  "height": 16
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 1,
+                      "g": 1,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 8
+              },
+              {
+                "id": "2:66",
+                "name": "Button / Отправить тест в Telegram",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 478,
+                  "y": 1021,
+                  "width": 224,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.11764705882352941,
+                      "g": 0.11764705882352941,
+                      "b": 0.12941176470588237,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.23921568627450981,
+                      "g": 0.25098039215686274,
+                      "b": 0.23921568627450981,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "2:67",
+                "name": "Отправить тест в Telegram",
+                "type": "TEXT",
+                "characters": "Отправить тест в Telegram",
+                "absoluteBoundingBox": {
+                  "x": 490,
+                  "y": 1032,
+                  "width": 200,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.8862745098039215,
+                      "g": 0.8862745098039215,
+                      "b": 0.8980392156862745,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "2:68",
+                "name": "Button / Сохранить настройки",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 732,
+                  "y": 1021,
+                  "width": 210,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.615686274509804,
+                      "g": 0.7490196078431373,
+                      "b": 0.5607843137254902,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6
+              },
+              {
+                "id": "2:69",
+                "name": "Сохранить настройки",
+                "type": "TEXT",
+                "characters": "Сохранить настройки",
+                "absoluteBoundingBox": {
+                  "x": 744,
+                  "y": 1032,
+                  "width": 186,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.08627450980392157,
+                      "g": 0.08627450980392157,
+                      "b": 0.09411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              }
+            ]
+          },
+          {
+            "id": "3:70",
+            "name": "Светло-зелёная · настройки Telegram",
+            "type": "FRAME",
+            "absoluteBoundingBox": {
+              "x": 1670,
+              "y": 620,
+              "width": 560,
+              "height": 530
+            },
+            "fills": [
+              {
+                "type": "SOLID",
+                "color": {
+                  "r": 0.9176470588235294,
+                  "g": 0.9647058823529412,
+                  "b": 0.9254901960784314,
+                  "a": 1
+                }
+              }
+            ],
+            "children": [
+              {
+                "id": "3:54",
+                "name": "Dialog / Настройки",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1694,
+                  "y": 644,
+                  "width": 512,
+                  "height": 464
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 10,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:55",
+                "name": "Настройки Telegram",
+                "type": "TEXT",
+                "characters": "Настройки Telegram",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 668,
+                  "width": 464,
+                  "height": 30.799999999999997
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 650,
+                  "fontSize": 22,
+                  "lineHeightPx": 30.799999999999997,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:56",
+                "name": "Канал",
+                "type": "TEXT",
+                "characters": "Канал",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 724,
+                  "width": 455,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:57",
+                "name": "Input / Канал",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 749,
+                  "width": 464,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.36470588235294116,
+                      "g": 0.49019607843137253,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:58",
+                "name": "@имя_канала",
+                "type": "TEXT",
+                "characters": "@имя_канала",
+                "absoluteBoundingBox": {
+                  "x": 1730,
+                  "y": 761,
+                  "width": 430,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:59",
+                "name": "Токен бота",
+                "type": "TEXT",
+                "characters": "Токен бота",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 815,
+                  "width": 455,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:60",
+                "name": "Input / Токен",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 840,
+                  "width": 464,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.36470588235294116,
+                      "g": 0.49019607843137253,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:61",
+                "name": "Токен от BotFather",
+                "type": "TEXT",
+                "characters": "Токен от BotFather",
+                "absoluteBoundingBox": {
+                  "x": 1730,
+                  "y": 852,
+                  "width": 430,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:62",
+                "name": "Автопубликация",
+                "type": "TEXT",
+                "characters": "Автопубликация",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 924,
+                  "width": 350,
+                  "height": 22.4
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 16,
+                  "lineHeightPx": 22.4,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:63",
+                "name": "Выключена",
+                "type": "TEXT",
+                "characters": "Выключена",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 952,
+                  "width": 365,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.25098039215686274,
+                      "g": 0.3607843137254902,
+                      "b": 0.2901960784313726,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 400,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:64",
+                "name": "Switch / Выключен",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 2138,
+                  "y": 926,
+                  "width": 44,
+                  "height": 24
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.36470588235294116,
+                      "g": 0.49019607843137253,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 12
+              },
+              {
+                "id": "3:65",
+                "name": "Switch / Бегунок",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 2142,
+                  "y": 930,
+                  "width": 16,
+                  "height": 16
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 1,
+                      "g": 1,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 8
+              },
+              {
+                "id": "3:66",
+                "name": "Button / Отправить тест в Telegram",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1718,
+                  "y": 1021,
+                  "width": 224,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9803921568627451,
+                      "g": 1,
+                      "b": 0.9764705882352941,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6,
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.7803921568627451,
+                      "g": 0.8745098039215686,
+                      "b": 0.792156862745098,
+                      "a": 1
+                    }
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "3:67",
+                "name": "Отправить тест в Telegram",
+                "type": "TEXT",
+                "characters": "Отправить тест в Telegram",
+                "absoluteBoundingBox": {
+                  "x": 1730,
+                  "y": 1032,
+                  "width": 200,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.10980392156862745,
+                      "g": 0.18823529411764706,
+                      "b": 0.1411764705882353,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "3:68",
+                "name": "Button / Сохранить настройки",
+                "type": "RECTANGLE",
+                "absoluteBoundingBox": {
+                  "x": 1972,
+                  "y": 1021,
+                  "width": 210,
+                  "height": 44
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.13333333333333333,
+                      "g": 0.38823529411764707,
+                      "b": 0.2549019607843137,
+                      "a": 1
+                    }
+                  }
+                ],
+                "cornerRadius": 6
+              },
+              {
+                "id": "3:69",
+                "name": "Сохранить настройки",
+                "type": "TEXT",
+                "characters": "Сохранить настройки",
+                "absoluteBoundingBox": {
+                  "x": 1984,
+                  "y": 1032,
+                  "width": 186,
+                  "height": 19.599999999999998
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 1,
+                      "g": 1,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontWeight": 600,
+                  "fontSize": 14,
+                  "lineHeightPx": 19.599999999999998,
+                  "textAlignHorizontal": "LEFT"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
