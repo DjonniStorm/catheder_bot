@@ -1,0 +1,70 @@
+import type { Database } from "bun:sqlite";
+
+interface Migration {
+  version: number;
+  name: string;
+  sql: string;
+}
+
+const migrations: Migration[] = [
+  {
+    version: 1,
+    name: "chat-subscriptions-and-telegram-events",
+    sql: `
+      CREATE TABLE IF NOT EXISTS chats (
+        id TEXT PRIMARY KEY, type TEXT NOT NULL, title TEXT, username TEXT, status TEXT NOT NULL,
+        canSend INTEGER NOT NULL DEFAULT 0, memberCount INTEGER, updatedAt TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS chat_subscriptions (
+        chatId TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+        enabled INTEGER NOT NULL DEFAULT 0, filters TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY, username TEXT, firstName TEXT, lastName TEXT, languageCode TEXT,
+        firstSeenAt TEXT NOT NULL, lastSeenAt TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS telegram_events (
+        updateId INTEGER PRIMARY KEY, type TEXT NOT NULL, chatId TEXT, userId TEXT,
+        receivedAt TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS chat_delivery (
+        newsId INTEGER NOT NULL REFERENCES news(id) ON DELETE CASCADE,
+        chatId TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
+        retryAt INTEGER NOT NULL DEFAULT 0, messageId INTEGER, error TEXT,
+        PRIMARY KEY (newsId, chatId)
+      );
+    `,
+  },
+];
+
+export class MigrationRunner {
+  constructor(private readonly db: Database) {}
+
+  apply(): void {
+    this.db.run(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, appliedAt TEXT NOT NULL)",
+    );
+    const applied = new Set(
+      this.db
+        .query<{ version: number }, []>("SELECT version FROM schema_migrations")
+        .all()
+        .map((item) => item.version),
+    );
+    for (const migration of migrations) {
+      if (applied.has(migration.version)) {
+        continue;
+      }
+      const apply = this.db.transaction(() => {
+        this.db.run(migration.sql);
+        this.db
+          .query("INSERT INTO schema_migrations(version, name, appliedAt) VALUES (?, ?, ?)")
+          .run(migration.version, migration.name, new Date().toISOString());
+      });
+      apply.immediate();
+    }
+  }
+}
+
+export const availableMigrations = (): readonly Pick<Migration, "version" | "name">[] =>
+  migrations.map(({ version, name }) => ({ version, name }));

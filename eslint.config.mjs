@@ -5,6 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 import noAsyncInterval from "./tools/eslint/no-async-interval.mjs";
+import preferTsPattern from "./tools/eslint/prefer-ts-pattern.mjs";
 
 const sourceFiles = ["apps/**/*.{ts,svelte}", "packages/**/*.ts"];
 const restrictedImports = (apps) => ({
@@ -64,6 +65,15 @@ export default defineConfig(
       complexity: ["error", 10],
       "max-depth": ["error", 3],
       "max-params": ["error", 4],
+      "local/prefer-ts-pattern": ["error", { minimumBranches: 2 }],
+    },
+    plugins: {
+      local: {
+        rules: {
+          "no-async-interval": noAsyncInterval,
+          "prefer-ts-pattern": preferTsPattern,
+        },
+      },
     },
   },
   svelte.configs.recommended,
@@ -87,9 +97,6 @@ export default defineConfig(
   },
   {
     files: ["apps/poller/**/*.ts"],
-    plugins: {
-      local: { rules: { "no-async-interval": noAsyncInterval } },
-    },
     rules: {
       "no-restricted-imports": ["error", restrictedImports(["api"])],
       "local/no-async-interval": "error",

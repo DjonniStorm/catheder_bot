@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: ESLint
+        run: bun run lint
+
+      - name: Prettier
+        run: bun run format:check
+
+      - name: TypeScript
+        run: bun run typecheck
+
+      - name: Use-case tests
+        run: bun test
+
+      - name: Web build
+        run: bun run build
+
+      - name: Server bundles
+        shell: bash
+        run: |
+          bun build apps/api/src/index.ts --target bun --outdir "$RUNNER_TEMP/api-dist"
+          bun build apps/poller/src/index.ts --target bun --outdir "$RUNNER_TEMP/poller-dist"
+
+      - name: Start API fixture
+        shell: bash
+        run: |
+          bun run --cwd apps/api postman:serve > "$RUNNER_TEMP/postman-fixture.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/postman-fixture.pid"
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8011/health > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/postman-fixture.log"
+          exit 1
+
+      - name: Postman API tests
+        run: bun run --cwd apps/api postman:test
+
+      - name: Stop API fixture
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/postman-fixture.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/postman-fixture.pid")" || true
+          fi
+          if [ -f "$RUNNER_TEMP/postman-fixture.log" ]; then
+            cat "$RUNNER_TEMP/postman-fixture.log"
+          fi

@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import { match } from "ts-pattern";
 
 import { panelRoutes } from "./routes/panel";
 import { staticRoutes } from "./routes/static";
@@ -15,15 +16,12 @@ interface ApiOptions {
 
 const buildApp = (options: ApiOptions) =>
   new Elysia()
-    .onError(({ code, status }) => {
-      if (code === "VALIDATION" || code === "PARSE") {
-        return status(400, { error: "Некорректный запрос" });
-      }
-      if (code === "NOT_FOUND") {
-        return status(404, { error: "Маршрут не найден" });
-      }
-      return status(500, { error: "Внутренняя ошибка API" });
-    })
+    .onError(({ code, status }) =>
+      match(code)
+        .with("VALIDATION", "PARSE", () => status(400, { error: "Некорректный запрос" }))
+        .with("NOT_FOUND", () => status(404, { error: "Маршрут не найден" }))
+        .otherwise(() => status(500, { error: "Внутренняя ошибка API" })),
+    )
     .get("/health", () => ({ status: "ok" as const }))
     .use(panelRoutes(options))
     .use(webhookRoutes(options))

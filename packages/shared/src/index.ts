@@ -9,6 +9,7 @@ export interface News {
 export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncertain";
 
 export interface QueueJob extends Omit<News, "text"> {
+  chatId: string | null;
   state: DeliveryState;
   attempts: number;
   retryAt: number;
@@ -32,4 +33,46 @@ export interface TelegramSettings {
   hasToken: boolean;
   chatId: string;
   enabled: boolean;
+}
+
+export type TelegramChatType = "private" | "group" | "supergroup" | "channel";
+export type TelegramChatStatus = "active" | "left" | "kicked";
+
+export interface NewsFilters {
+  categories: string[];
+  includeKeywords: string[];
+  excludeKeywords: string[];
+  sources: string[];
+  minImportance: "any" | "important" | "critical";
+}
+
+export interface TelegramChat {
+  id: string;
+  type: TelegramChatType;
+  title: string | null;
+  username: string | null;
+  status: TelegramChatStatus;
+  canSend: boolean;
+  memberCount: number | null;
+  updatedAt: string;
+  enabled: boolean;
+  filters: NewsFilters;
+}
+
+export interface TelegramUser {
+  id: string;
+  username: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  languageCode: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export interface TelegramEvent {
+  updateId: number;
+  type: string;
+  chatId: string | null;
+  userId: string | null;
+  receivedAt: string;
 }

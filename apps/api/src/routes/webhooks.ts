@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Elysia, t } from "elysia";
 
 import type { Store } from "../store";
+import { TelegramUpdateService } from "../telegram-update";
 
 interface WebhookOptions {
   store: Store;
@@ -52,7 +53,15 @@ const createWebhooks = (options: WebhookOptions) =>
         return { accepted: true };
       },
       { body: pollBody },
-    );
+    )
+    .post("/webhooks/telegram", ({ body, request, status }) => {
+      const token = request.headers.get("x-telegram-bot-api-secret-token");
+      if (token !== options.secret) {
+        return status(401, { error: "Запрос отклонён" });
+      }
+      const accepted = new TelegramUpdateService(options.store).handle(body);
+      return { accepted };
+    });
 
 export const webhookRoutes = (options: WebhookOptions): ReturnType<typeof createWebhooks> =>
   createWebhooks(options);

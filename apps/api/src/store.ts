@@ -1,6 +1,21 @@
 import { Database } from "bun:sqlite";
 
-import type { News, PollState, PollStatus, QueueJob, TelegramSettings } from "@catheder/shared";
+import type {
+  News,
+  NewsFilters,
+  PollState,
+  PollStatus,
+  QueueJob,
+  TelegramChat,
+  TelegramChatStatus,
+  TelegramChatType,
+  TelegramEvent,
+  TelegramSettings,
+  TelegramUser,
+} from "@catheder/shared";
+
+import { defaultNewsFilters, matchesNewsFilters, parseNewsFilters } from "./filters";
+import { MigrationRunner } from "./migrations/runner";
 
 export interface Settings extends Omit<TelegramSettings, "hasToken"> {
   token: string;
@@ -8,6 +23,24 @@ export interface Settings extends Omit<TelegramSettings, "hasToken"> {
 
 interface Job extends QueueJob {
   text: string;
+}
+
+export interface ChatInput {
+  id: string;
+  type: TelegramChatType;
+  title: string | null;
+  username: string | null;
+  status: TelegramChatStatus;
+  canSend: boolean;
+  memberCount: number | null;
+}
+
+export interface UserInput {
+  id: string;
+  username: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  languageCode: string | null;
 }
 
 export class Store {
@@ -28,6 +61,29 @@ export class Store {
       attempts INTEGER NOT NULL DEFAULT 0, retryAt INTEGER NOT NULL DEFAULT 0,
       messageId INTEGER, error TEXT
     );
+    CREATE TABLE IF NOT EXISTS chats (
+      id TEXT PRIMARY KEY, type TEXT NOT NULL, title TEXT, username TEXT, status TEXT NOT NULL,
+      canSend INTEGER NOT NULL DEFAULT 0, memberCount INTEGER, updatedAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS chat_subscriptions (
+      chatId TEXT PRIMARY KEY REFERENCES chats(id) ON DELETE CASCADE,
+      enabled INTEGER NOT NULL DEFAULT 0, filters TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, username TEXT, firstName TEXT, lastName TEXT, languageCode TEXT,
+      firstSeenAt TEXT NOT NULL, lastSeenAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS telegram_events (
+      updateId INTEGER PRIMARY KEY, type TEXT NOT NULL, chatId TEXT, userId TEXT,
+      receivedAt TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS chat_delivery (
+      newsId INTEGER NOT NULL REFERENCES news(id) ON DELETE CASCADE,
+      chatId TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+      state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0,
+      retryAt INTEGER NOT NULL DEFAULT 0, messageId INTEGER, error TEXT,
+      PRIMARY KEY (newsId, chatId)
+    );
     CREATE TABLE IF NOT EXISTS bot_settings (
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
       token TEXT NOT NULL, chatId TEXT NOT NULL, enabled INTEGER NOT NULL
@@ -39,6 +95,7 @@ export class Store {
       lastSuccessAt TEXT
     );
   `);
+    new MigrationRunner(this.db).apply();
   }
 
   close(): void {
@@ -54,6 +111,18 @@ export class Store {
         return false;
       }
       this.db.query("INSERT INTO delivery(id) VALUES (?)").run(news.id);
+      const subscriptions = this.db
+        .query<{ chatId: string; filters: string }, []>(
+          "SELECT chatId, filters FROM chat_subscriptions WHERE enabled = 1",
+        )
+        .all();
+      for (const subscription of subscriptions) {
+        if (matchesNewsFilters(news, parseNewsFilters(subscription.filters))) {
+          this.db
+            .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId) VALUES (?, ?)")
+            .run(news.id, subscription.chatId);
+        }
+      }
       return true;
     });
     return insert.immediate();
@@ -108,15 +177,124 @@ export class Store {
     return this.db
       .query<QueueJob, []>(
         `
-      SELECT n.id, n.url, n.title, n.publishedAt, d.state, d.attempts, d.retryAt, d.messageId, d.error
-      FROM delivery d JOIN news n USING(id) ORDER BY d.id DESC LIMIT 100
+      SELECT n.id, n.url, n.title, n.publishedAt, NULL AS chatId, d.state, d.attempts, d.retryAt, d.messageId, d.error
+      FROM delivery d JOIN news n USING(id)
+      UNION ALL
+      SELECT n.id, n.url, n.title, n.publishedAt, d.chatId, d.state, d.attempts, d.retryAt, d.messageId, d.error
+      FROM chat_delivery d JOIN news n ON n.id = d.newsId
+      ORDER BY id DESC LIMIT 100
     `,
       )
       .all();
   }
 
+  listChats(): TelegramChat[] {
+    return this.db
+      .query<
+        Omit<TelegramChat, "canSend" | "enabled" | "filters" | "status"> & {
+          canSend: number;
+          enabled: number;
+          status: TelegramChatStatus;
+          filters: string;
+        },
+        [string]
+      >(
+        `SELECT c.id, c.type, c.title, c.username, c.status, c.canSend, c.memberCount,
+          c.updatedAt, COALESCE(s.enabled, 0) enabled, COALESCE(s.filters, ?) filters
+          FROM chats c LEFT JOIN chat_subscriptions s ON s.chatId = c.id ORDER BY c.updatedAt DESC`,
+      )
+      .all(JSON.stringify(defaultNewsFilters))
+      .map((chat) => ({
+        ...chat,
+        canSend: chat.canSend === 1,
+        enabled: chat.enabled === 1,
+        filters: parseNewsFilters(chat.filters),
+      }));
+  }
+
+  saveChat(chat: ChatInput): void {
+    this.db
+      .query(
+        `INSERT INTO chats(id, type, title, username, status, canSend, memberCount, updatedAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET type = excluded.type, title = excluded.title,
+         username = excluded.username, status = excluded.status, canSend = excluded.canSend,
+         memberCount = excluded.memberCount, updatedAt = excluded.updatedAt`,
+      )
+      .run(
+        chat.id,
+        chat.type,
+        chat.title,
+        chat.username,
+        chat.status,
+        Number(chat.canSend),
+        chat.memberCount,
+        new Date().toISOString(),
+      );
+    this.db
+      .query("INSERT OR IGNORE INTO chat_subscriptions(chatId, enabled, filters) VALUES (?, 0, ?)")
+      .run(chat.id, JSON.stringify(defaultNewsFilters));
+  }
+
+  saveChatFilters(chatId: string, enabled: boolean, filters: NewsFilters): void {
+    this.db
+      .query(
+        `INSERT INTO chat_subscriptions(chatId, enabled, filters) VALUES (?, ?, ?)
+         ON CONFLICT(chatId) DO UPDATE SET enabled = excluded.enabled, filters = excluded.filters`,
+      )
+      .run(chatId, Number(enabled), JSON.stringify(filters));
+  }
+
+  saveUser(user: UserInput): void {
+    const now = new Date().toISOString();
+    this.db
+      .query(
+        `INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET username = excluded.username, firstName = excluded.firstName,
+         lastName = excluded.lastName, languageCode = excluded.languageCode, lastSeenAt = excluded.lastSeenAt`,
+      )
+      .run(user.id, user.username, user.firstName, user.lastName, user.languageCode, now, now);
+  }
+
+  listUsers(): TelegramUser[] {
+    return this.db.query<TelegramUser, []>("SELECT * FROM users ORDER BY lastSeenAt DESC").all();
+  }
+
+  saveTelegramEvent(event: TelegramEvent): boolean {
+    const result = this.db
+      .query(
+        "INSERT OR IGNORE INTO telegram_events(updateId, type, chatId, userId, receivedAt) VALUES (?, ?, ?, ?, ?)",
+      )
+      .run(event.updateId, event.type, event.chatId, event.userId, event.receivedAt);
+    return result.changes > 0;
+  }
+
+  listTelegramEvents(limit = 100): TelegramEvent[] {
+    return this.db
+      .query<TelegramEvent, [number]>(
+        "SELECT updateId, type, chatId, userId, receivedAt FROM telegram_events ORDER BY updateId DESC LIMIT ?",
+      )
+      .all(limit);
+  }
+
   claim(now: number): Job | null {
     const claimNext = this.db.transaction(() => {
+      const chatJob = this.db
+        .query<Job, [number]>(
+          `SELECT n.*, d.state, d.attempts, d.retryAt, d.messageId, d.error, d.chatId
+           FROM chat_delivery d JOIN news n ON n.id = d.newsId
+           WHERE d.state IN ('pending', 'sending') AND d.retryAt <= ?
+           ORDER BY d.newsId LIMIT 1`,
+        )
+        .get(now);
+      if (chatJob !== null) {
+        this.db
+          .query(
+            "UPDATE chat_delivery SET state = 'sending', attempts = attempts + 1 WHERE newsId = ? AND chatId = ?",
+          )
+          .run(chatJob.id, chatJob.chatId);
+        return { ...chatJob, attempts: chatJob.attempts + 1 };
+      }
       const job = this.db
         .query<Job, []>(
           `
@@ -132,7 +310,7 @@ export class Store {
       this.db
         .query("UPDATE delivery SET state = 'sending', attempts = attempts + 1 WHERE id = ?")
         .run(job.id);
-      return { ...job, attempts: job.attempts + 1 };
+      return { ...job, attempts: job.attempts + 1, chatId: null };
     });
     return claimNext.immediate();
   }
@@ -147,9 +325,24 @@ export class Store {
       .run(result.state, result.retryAt, result.messageId, result.error, id);
   }
 
+  finishChatDelivery(
+    id: number,
+    chatId: string,
+    result: Pick<Job, "state" | "retryAt" | "messageId" | "error">,
+  ): void {
+    this.db
+      .query(
+        "UPDATE chat_delivery SET state = ?, retryAt = ?, messageId = ?, error = ? WHERE newsId = ? AND chatId = ? AND state = 'sending'",
+      )
+      .run(result.state, result.retryAt, result.messageId, result.error, id, chatId);
+  }
+
   recover(): void {
     this.db.run(
       "UPDATE delivery SET state = 'uncertain', error = 'Отправка прервана' WHERE state = 'sending'",
+    );
+    this.db.run(
+      "UPDATE chat_delivery SET state = 'uncertain', error = 'Отправка прервана' WHERE state = 'sending'",
     );
   }
 }

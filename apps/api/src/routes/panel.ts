@@ -26,10 +26,24 @@ const settingsBody = t.Object({
   enabled: t.Boolean(),
 });
 
+const filtersBody = t.Object({
+  enabled: t.Boolean(),
+  filters: t.Object({
+    categories: t.Array(t.String({ maxLength: 100 })),
+    includeKeywords: t.Array(t.String({ maxLength: 100 })),
+    excludeKeywords: t.Array(t.String({ maxLength: 100 })),
+    sources: t.Array(t.String({ maxLength: 2048 })),
+    minImportance: t.Union([t.Literal("any"), t.Literal("important"), t.Literal("critical")]),
+  }),
+});
+
 const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
   new Elysia({ prefix: "/api" })
     .get("/health", () => ({ status: "ok" as const }))
     .get("/queue", () => ({ jobs: store.list() }))
+    .get("/chats", () => ({ chats: store.listChats() }))
+    .get("/users", () => ({ users: store.listUsers() }))
+    .get("/telegram/events", () => ({ events: store.listTelegramEvents() }))
     .get("/poll", () => store.getPollStatus())
     .get("/settings", () => publicSettings(store.getSettings()))
     .put(
@@ -48,6 +62,21 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
         return publicSettings(settings);
       },
       { body: settingsBody },
+    )
+    .put(
+      "/chats/:chatId/subscription",
+      ({ params, body, request, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        const chat = store.listChats().find((item) => item.id === params.chatId);
+        if (chat === undefined) {
+          return status(404, { error: "Чат не найден" });
+        }
+        store.saveChatFilters(params.chatId, body.enabled, body.filters);
+        return { enabled: body.enabled, filters: body.filters };
+      },
+      { body: filtersBody },
     )
     .post("/telegram/test", async ({ request, status }) => {
       if (!hasPanelHeader(request)) {

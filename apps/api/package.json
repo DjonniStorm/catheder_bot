@@ -4,11 +4,20 @@
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/index.ts",
-    "start": "bun src/index.ts"
+    "start": "bun src/index.ts",
+    "db:migrate": "bun src/migrate.ts",
+    "postman:serve": "bun test/postman.ts",
+    "postman:test": "bun --bun postman collection run test/api.postman_collection.json --no-report-events"
   },
   "dependencies": {
     "@catheder/shared": "workspace:*",
     "elysia": "^1.4.34",
     "ts-pattern": "^5.9.2"
-  }
+  },
+  "devDependencies": {
+    "postman-cli": "^1.104.0"
+  },
+  "trustedDependencies": [
+    "postman-cli"
+  ]
 }

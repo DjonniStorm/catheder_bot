@@ -6,6 +6,12 @@ type SendResult =
   | { kind: "sent"; messageId: number }
   | { kind: "retry"; error: string; delayMs: number }
   | { kind: "failed" | "uncertain"; error: string };
+interface DeliveryOutcome {
+  state: "sent" | "pending" | "failed" | "uncertain";
+  retryAt: number;
+  messageId: number | null;
+  error: string | null;
+}
 
 export type SendMessage = (settings: Settings, text: string) => Promise<SendResult>;
 
@@ -87,19 +93,40 @@ export const deliverNext = async (
   if (job === null) {
     return false;
   }
-  const result = await send(settings, formatNews(job));
+  const targetSettings = job.chatId === null ? settings : { ...settings, chatId: job.chatId };
+  const result = await send(targetSettings, formatNews(job));
+  const finish = (outcome: DeliveryOutcome): void => {
+    if (job.chatId === null) {
+      store.finish(job.id, outcome);
+    } else {
+      store.finishChatDelivery(job.id, job.chatId, outcome);
+    }
+  };
   if (result.kind === "sent") {
-    store.finish(job.id, { state: "sent", messageId: result.messageId, retryAt: 0, error: null });
+    const outcome = {
+      state: "sent" as const,
+      messageId: result.messageId,
+      retryAt: 0,
+      error: null,
+    };
+    finish(outcome);
   } else if (result.kind === "retry") {
     const wait = Math.max(result.delayMs, Math.min(900_000, 30_000 * 2 ** (job.attempts - 1)));
-    store.finish(job.id, {
+    const outcome = {
       state: "pending",
       retryAt: now + wait,
       messageId: null,
       error: result.error,
-    });
+    } as const;
+    finish(outcome);
   } else {
-    store.finish(job.id, { state: result.kind, retryAt: 0, messageId: null, error: result.error });
+    const outcome = {
+      state: result.kind,
+      retryAt: 0,
+      messageId: null,
+      error: result.error,
+    } as const;
+    finish(outcome);
   }
   return true;
 };
