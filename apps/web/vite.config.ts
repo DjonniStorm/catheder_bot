@@ -6,6 +6,9 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [tailwindcss(), svelte()],
+  server: {
+    proxy: { "/api": "http://127.0.0.1:8100" },
+  },
   resolve: {
     alias: {
       $lib: fileURLToPath(new URL("./src/lib", import.meta.url)),

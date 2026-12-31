@@ -9,5 +9,5 @@
     "verbatimModuleSyntax": true,
     "types": ["bun"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["panel-contract.ts", "src/**/*.ts", "test/**/*.ts"]
 }

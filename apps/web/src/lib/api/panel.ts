@@ -1,0 +1,111 @@
+import type {
+  NewsFilters,
+  PollState,
+  QueueJob,
+  TelegramChat,
+  TelegramEvent,
+  TelegramSettings,
+  TelegramUser,
+} from "@catheder/shared";
+
+import { createPanelClient, panelRequests, unwrapPanelResult } from "./client";
+import type { Task } from "./requests";
+
+export class PanelApi {
+  private readonly client = createPanelClient(window.location.origin);
+
+  private read<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>): Task<T> {
+    return panelRequests.run({ key, policy: "latest", retryRead: true }, ({ signal }) =>
+      fetcher(signal),
+    );
+  }
+
+  users(): Task<TelegramUser[]> {
+    return this.read(
+      "users",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.users.get({ fetch: { signal } })).users,
+    );
+  }
+  chats(): Task<TelegramChat[]> {
+    return this.read(
+      "chats",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.chats.get({ fetch: { signal } })).chats,
+    );
+  }
+  events(): Task<TelegramEvent[]> {
+    return this.read(
+      "events",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.telegram.events.get({ fetch: { signal } })).events,
+    );
+  }
+  queue(): Task<QueueJob[]> {
+    return this.read(
+      "queue",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.queue.get({ fetch: { signal } })).jobs,
+    );
+  }
+  retryQueue(
+    body:
+      | { allFailed: true }
+      | { targets: { id: number; chatId: string | null }[]; allowUncertain?: boolean },
+  ): Task<{ retried: number }> {
+    return panelRequests.run({ key: "queue-retry", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(await this.client.api.queue.retry.post(body, { fetch: { signal } })),
+    );
+  }
+  poll(): Task<PollState> {
+    return this.read("poll", async (signal) =>
+      unwrapPanelResult(await this.client.api.poll.get({ fetch: { signal } })),
+    );
+  }
+  settings(): Task<TelegramSettings> {
+    return this.read("settings", async (signal) =>
+      unwrapPanelResult(await this.client.api.settings.get({ fetch: { signal } })),
+    );
+  }
+
+  subscription(
+    id: string,
+    enabled: boolean,
+    filters: NewsFilters,
+  ): Task<{ enabled: boolean; filters: NewsFilters }> {
+    return panelRequests.run(
+      { key: `subscription:${id}`, policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await this.client.api
+            .chats({ chatId: id })
+            .subscription.put({ enabled, filters }, { fetch: { signal } }),
+        ),
+    );
+  }
+
+  saveSettings(
+    settings: Pick<TelegramSettings, "chatId" | "enabled"> & {
+      token?: string;
+      clearToken?: boolean;
+    },
+  ): Task<TelegramSettings> {
+    return panelRequests.run({ key: "save-settings", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(await this.client.api.settings.put(settings, { fetch: { signal } })),
+    );
+  }
+
+  testTelegram(): Task<{ messageId: number }> {
+    return panelRequests.run({ key: "telegram-test", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(await this.client.api.telegram.test.post(undefined, { fetch: { signal } })),
+    );
+  }
+
+  checkPoll(): Task<{ accepted: boolean }> {
+    return panelRequests.run({ key: "poll-check", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(await this.client.api.poll.check.post(undefined, { fetch: { signal } })),
+    );
+  }
+}
+
+export const panelApi = new PanelApi();

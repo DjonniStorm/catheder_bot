@@ -41,6 +41,37 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
   new Elysia({ prefix: "/api" })
     .get("/health", () => ({ status: "ok" as const }))
     .get("/queue", () => ({ jobs: store.list() }))
+    .post(
+      "/queue/retry",
+      ({ body, request, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        const retried =
+          "allFailed" in body
+            ? store.retryDeliveries(null)
+            : store.retryDeliveries(body.targets, body.allowUncertain === true);
+        return { retried };
+      },
+      {
+        body: t.Union([
+          t.Object({ allFailed: t.Literal(true) }, { additionalProperties: false }),
+          t.Object(
+            {
+              targets: t.Array(
+                t.Object({
+                  id: t.Integer({ minimum: 1 }),
+                  chatId: t.Union([t.String({ maxLength: 100 }), t.Null()]),
+                }),
+                { minItems: 1, maxItems: 100 },
+              ),
+              allowUncertain: t.Optional(t.Boolean()),
+            },
+            { additionalProperties: false },
+          ),
+        ]),
+      },
+    )
     .get("/chats", () => ({ chats: store.listChats() }))
     .get("/users", () => ({ users: store.listUsers() }))
     .get("/telegram/events", () => ({ events: store.listTelegramEvents() }))

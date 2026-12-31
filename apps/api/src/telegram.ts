@@ -32,6 +32,15 @@ const retryDelay = (body: unknown): number => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
+const telegramError = (status: number, body: unknown, token: string): string => {
+  const description =
+    isRecord(body) && typeof body.description === "string"
+      ? body.description.trim().slice(0, 500)
+      : "";
+  const safe = token === "" ? description : description.replaceAll(token, "[скрыто]");
+  return `Telegram HTTP ${String(status)}${safe === "" ? "" : ` · ${safe}`}`;
+};
+
 const getMessageId = (body: unknown): number | null => {
   if (!isRecord(body) || body.ok !== true || !isRecord(body.result)) {
     return null;
@@ -53,12 +62,12 @@ export const sendMessage: SendMessage = async (settings, text) => {
     if (response.status === 429 || response.status >= 500) {
       return {
         kind: "retry",
-        error: `Telegram HTTP ${String(response.status)}`,
+        error: telegramError(response.status, body, settings.token),
         delayMs: retryDelay(body),
       };
     }
     if (!response.ok) {
-      return { kind: "failed", error: `Telegram HTTP ${String(response.status)}` };
+      return { kind: "failed", error: telegramError(response.status, body, settings.token) };
     }
     const messageId = getMessageId(body);
     return messageId === null

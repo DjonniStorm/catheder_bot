@@ -102,4 +102,19 @@ export default defineConfig(
       "local/no-async-interval": "error",
     },
   },
+  {
+    files: ["apps/**/*.svelte"],
+    ...tseslint.configs.disableTypeChecked,
+    rules: {
+      ...tseslint.configs.disableTypeChecked.rules,
+      "prefer-const": "off",
+    },
+  },
+  {
+    files: ["apps/**/*.svelte.ts"],
+    languageOptions: {
+      parser: tseslint.parser,
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+  },
 );

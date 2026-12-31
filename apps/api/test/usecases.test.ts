@@ -13,6 +13,30 @@ const update = {
 };
 
 describe("Telegram chat use cases", () => {
+  test("retries only failed deliveries unless uncertainty is explicitly accepted", () => {
+    const store = new Store(":memory:");
+    for (const id of [1, 2, 3]) {
+      store.receive({
+        id,
+        url: `https://example.test/${String(id)}`,
+        title: "Новость",
+        text: "Текст",
+        publishedAt: null,
+      });
+    }
+    for (const state of ["failed", "uncertain", "sent"] as const) {
+      const job = store.claim(Date.now());
+      if (job === null) {
+        throw new Error("Нет задачи");
+      }
+      store.finish(job.id, { state, retryAt: 0, messageId: null, error: state });
+    }
+    expect(store.retryDeliveries(null)).toBe(1);
+    expect(store.retryDeliveries([{ id: 2, chatId: null }])).toBe(0);
+    expect(store.retryDeliveries([{ id: 2, chatId: null }], true)).toBe(1);
+    expect(store.retryDeliveries([{ id: 3, chatId: null }], true)).toBe(0);
+    store.close();
+  });
   test("registers chat, user and update idempotently", () => {
     const store = new Store(":memory:");
     const service = new TelegramUpdateService(store);
