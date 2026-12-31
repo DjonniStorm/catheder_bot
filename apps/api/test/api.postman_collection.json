@@ -1,0 +1,785 @@
+{
+  "info": {
+    "name": "Catheder Bot API",
+    "description": "Запускайте коллекцию целиком через Collection Runner против локального fixture на 127.0.0.1:8011. Из корня: bun run --cwd apps/api postman:serve. SQLite хранится в памяти, Telegram и poller подменены. Тестовые новости и настройки записываются только в этот экземпляр.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8011"
+    },
+    {
+      "key": "webhookSecret",
+      "value": "postman-local-fixture-only"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (pm.variables.get(\"baseUrl\") !== \"http://127.0.0.1:8011\") {",
+          "  console.error(\"Эта коллекция проверяет только локальный Postman fixture.\");",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Доступность",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const now = Date.now();",
+                  "pm.collectionVariables.set(\"newsId\", String(now * 1000 + Math.floor(Math.random() * 1000)));",
+                  "pm.collectionVariables.set(\"checkedAt\", new Date(now).toISOString());",
+                  "pm.collectionVariables.set(\"failedAt\", new Date(now + 1).toISOString());",
+                  "pm.collectionVariables.set(\"nextCheckAt\", new Date(now + 300000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"API готов\", () => pm.expect(pm.response.json().status).to.equal(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Health панели",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Панель доступна\", () => pm.expect(pm.response.json().status).to.equal(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          }
+        },
+        {
+          "name": "Неизвестный маршрут",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.expect(pm.response.code).to.equal(404));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/unknown"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Настройки и действия панели",
+      "item": [
+        {
+          "name": "Сброс тестовых настроек",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Токен очищен\", () => pm.expect(pm.response.json().hasToken).to.equal(false));",
+                  "pm.test(\"Автопубликация выключена\", () => pm.expect(pm.response.json().enabled).to.equal(false));",
+                  "pm.test(\"Токен не возвращается\", () => pm.expect(Object.hasOwn(pm.response.json(), \"token\")).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clearToken\": true,\n  \"chatId\": \"\",\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/settings"
+          }
+        },
+        {
+          "name": "Чтение настроек после сброса",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Токен очищен\", () => pm.expect(pm.response.json().hasToken).to.equal(false));",
+                  "pm.test(\"Автопубликация выключена\", () => pm.expect(pm.response.json().enabled).to.equal(false));",
+                  "pm.test(\"Токен не возвращается\", () => pm.expect(Object.hasOwn(pm.response.json(), \"token\")).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/settings"
+          }
+        },
+        {
+          "name": "Запись без заголовка панели",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.expect(pm.response.code).to.equal(403));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clearToken\": true,\n  \"chatId\": \"\",\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/settings"
+          }
+        },
+        {
+          "name": "Невалидный канал",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.expect(pm.response.code).to.equal(400));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chatId\": \"bad channel\",\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/settings"
+          }
+        },
+        {
+          "name": "Тестовая отправка без токена",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.expect(pm.response.code).to.equal(400));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/telegram/test"
+          }
+        },
+        {
+          "name": "Сохранение токена с пробелами",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Токен задан\", () => pm.expect(pm.response.json().hasToken).to.equal(true));",
+                  "pm.test(\"Автопубликация выключена\", () => pm.expect(pm.response.json().enabled).to.equal(false));",
+                  "pm.test(\"Токен не возвращается\", () => pm.expect(Object.hasOwn(pm.response.json(), \"token\")).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \" 123456:postman_fixture \",\n  \"chatId\": \"@test_channel\",\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/settings"
+          }
+        },
+        {
+          "name": "Чтение настроек с сохранённым токеном",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Токен задан\", () => pm.expect(pm.response.json().hasToken).to.equal(true));",
+                  "pm.test(\"Автопубликация выключена\", () => pm.expect(pm.response.json().enabled).to.equal(false));",
+                  "pm.test(\"Токен не возвращается\", () => pm.expect(Object.hasOwn(pm.response.json(), \"token\")).to.equal(false));",
+                  "pm.test(\"Публичный канал совпадает\", () => pm.expect(pm.response.json().chatId).to.equal(\"@test_channel\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/settings"
+          }
+        },
+        {
+          "name": "Тестовая отправка без заголовка панели",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.expect(pm.response.code).to.equal(403));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/telegram/test"
+          }
+        },
+        {
+          "name": "Тестовая отправка при выключенной автопубликации",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Подмена Telegram подтвердила отправку\", () => pm.expect(pm.response.json().messageId).to.equal(42));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/telegram/test"
+          }
+        },
+        {
+          "name": "Ручной опрос без заголовка панели",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.expect(pm.response.code).to.equal(403));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/poll/check"
+          }
+        },
+        {
+          "name": "Ручной опрос принят",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202\", () => pm.expect(pm.response.code).to.equal(202));",
+                  "pm.test(\"Запрос принят\", () => pm.expect(pm.response.json().accepted).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/poll/check"
+          }
+        },
+        {
+          "name": "Очистка тестового токена",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Токен очищен\", () => pm.expect(pm.response.json().hasToken).to.equal(false));",
+                  "pm.test(\"Автопубликация выключена\", () => pm.expect(pm.response.json().enabled).to.equal(false));",
+                  "pm.test(\"Токен не возвращается\", () => pm.expect(Object.hasOwn(pm.response.json(), \"token\")).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Panel-Request",
+                "value": "1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clearToken\": true,\n  \"chatId\": \"\",\n  \"enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/settings"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Новости и очередь",
+      "item": [
+        {
+          "name": "Вебхук без секрета",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.expect(pm.response.code).to.equal(401));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{newsId}},\n  \"url\": \"https://example.test/news\",\n  \"title\": \"Тестовая новость\",\n  \"text\": \"Материал для локального теста.\",\n  \"publishedAt\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/news"
+          }
+        },
+        {
+          "name": "Невалидная новость",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.expect(pm.response.code).to.equal(400));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{webhookSecret}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{newsId}},\n  \"url\": \"https://example.test/news\",\n  \"title\": \" \",\n  \"text\": \"Материал для локального теста.\",\n  \"publishedAt\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/news"
+          }
+        },
+        {
+          "name": "Первая доставка вебхука",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Новость добавлена\", () => pm.expect(pm.response.json().inserted).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{webhookSecret}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{newsId}},\n  \"url\": \"https://example.test/news\",\n  \"title\": \"Тестовая новость\",\n  \"text\": \"Материал для локального теста.\",\n  \"publishedAt\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/news"
+          }
+        },
+        {
+          "name": "Повторная доставка вебхука",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Дубль не добавлен\", () => pm.expect(pm.response.json().inserted).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{webhookSecret}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": {{newsId}},\n  \"url\": \"https://example.test/news\",\n  \"title\": \"Тестовая новость\",\n  \"text\": \"Материал для локального теста.\",\n  \"publishedAt\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/news"
+          }
+        },
+        {
+          "name": "Запись в очереди создана ровно один раз",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "const jobs = pm.response.json().jobs.filter((job) => job.id === Number(pm.collectionVariables.get(\"newsId\")));",
+                  "pm.test(\"Одна запись\", () => pm.expect(jobs.length).to.equal(1));",
+                  "pm.test(\"Ожидает отправки\", () => pm.expect(jobs[0].state).to.equal(\"pending\"));",
+                  "pm.test(\"Текст новости не включён в список\", () => pm.expect(Object.hasOwn(jobs[0], \"text\")).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/queue"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Статус опроса",
+      "item": [
+        {
+          "name": "Статус с неверным секретом",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.expect(pm.response.code).to.equal(401));",
+                  "pm.test(\"Ответ содержит ошибку\", () => pm.expect(typeof pm.response.json().error).to.equal(\"string\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid-fixture-secret"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkedAt\": \"{{checkedAt}}\",\n  \"nextCheckAt\": \"{{nextCheckAt}}\",\n  \"ok\": true,\n  \"error\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/poll"
+          }
+        },
+        {
+          "name": "Успешный опрос",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Статус записан\", () => pm.expect(pm.response.json().accepted).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{webhookSecret}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkedAt\": \"{{checkedAt}}\",\n  \"nextCheckAt\": \"{{nextCheckAt}}\",\n  \"ok\": true,\n  \"error\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/poll"
+          }
+        },
+        {
+          "name": "Следующий опрос завершился ошибкой",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Ошибка записана\", () => pm.expect(pm.response.json().accepted).to.equal(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{webhookSecret}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"checkedAt\": \"{{failedAt}}\",\n  \"nextCheckAt\": \"{{nextCheckAt}}\",\n  \"ok\": false,\n  \"error\": \"Источник недоступен\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/webhooks/poll"
+          }
+        },
+        {
+          "name": "После ошибки сохранилось время последнего успеха",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "pm.test(\"Виден актуальный сбой\", () => pm.expect(pm.response.json().latest.ok).to.equal(false));",
+                  "pm.test(\"Причина сохранена\", () => pm.expect(pm.response.json().latest.error).to.equal(\"Источник недоступен\"));",
+                  "pm.test(\"Последний успех не потерян\", () => pm.expect(pm.response.json().lastSuccessAt).to.equal(pm.collectionVariables.get(\"checkedAt\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/poll"
+          }
+        }
+      ]
+    }
+  ]
+}
