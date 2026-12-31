@@ -35,8 +35,11 @@ const makeId = (url: string): number => {
 
 type Selection = ReturnType<ReturnType<typeof cheerio.load>>;
 
-const itemText = ($item: Selection, selector: string): string =>
-  $item.find(selector).first().text().replace(/\s+/gu, " ").trim();
+const itemText = ($item: Selection, selector: string): string => {
+  const selected = $item.find(selector).first().clone();
+  selected.find(".visually-hidden").remove();
+  return selected.text().replace(/\s+/gu, " ").trim();
+};
 
 const retryAfterMs = (response: Response): number => {
   const value = response.headers.get("retry-after") ?? "";
@@ -69,7 +72,7 @@ export class NewsSource {
     $(this.config.itemSelector).each((_, element) => {
       const item = $(element);
       const link = item.find("a[href]").first().attr("href");
-      const title = itemText(item, "h1, h2, h3, h4, .title") || itemText(item, "a");
+      const title = itemText(item, "h1, h2, h3, h4, h5, h6, .title") || itemText(item, "a");
       if (link === undefined || title === "") {
         return;
       }

@@ -188,6 +188,48 @@ export class Store {
       .all();
   }
 
+  retryDeliveries(
+    targets: { id: number; chatId: string | null }[] | null,
+    allowUncertain = false,
+  ): number {
+    return this.db.transaction(() => {
+      const state =
+        allowUncertain && targets !== null
+          ? "state IN ('failed', 'uncertain')"
+          : "state = 'failed'";
+      if (targets === null) {
+        const defaults = this.db
+          .query(
+            "UPDATE delivery SET state = 'pending', retryAt = 0, error = NULL WHERE state = 'failed'",
+          )
+          .run();
+        const chats = this.db
+          .query(
+            "UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL WHERE state = 'failed'",
+          )
+          .run();
+        return defaults.changes + chats.changes;
+      }
+      let count = 0;
+      for (const { id, chatId } of targets) {
+        const result =
+          chatId === null
+            ? this.db
+                .query(
+                  `UPDATE delivery SET state = 'pending', retryAt = 0, error = NULL WHERE id = ? AND ${state}`,
+                )
+                .run(id)
+            : this.db
+                .query(
+                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL WHERE newsId = ? AND chatId = ? AND ${state}`,
+                )
+                .run(id, chatId);
+        count += result.changes;
+      }
+      return count;
+    })();
+  }
+
   listChats(): TelegramChat[] {
     return this.db
       .query<
