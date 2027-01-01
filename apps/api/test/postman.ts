@@ -5,6 +5,7 @@ const store = new Store(":memory:");
 const app = createApp({
   store,
   secret: "postman-local-fixture-only",
+  adminPassword: "postman-fixture-admin-only",
   send: (settings) =>
     Promise.resolve(
       settings.token === "123456:postman_fixture"

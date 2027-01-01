@@ -34,6 +34,12 @@ const verifySecret = (request: Request, secret: string): boolean => {
 const createWebhooks = (options: WebhookOptions) => {
   const bot = new TelegramBot(options.store);
   return new Elysia()
+    .get("/webhooks/poll/interval", ({ request, status }) => {
+      if (!verifySecret(request, options.secret)) {
+        return status(401, { error: "Запрос отклонён" });
+      }
+      return { intervalMinutes: options.store.getPollInterval() };
+    })
     .post(
       "/webhooks/news",
       ({ body, request, status }) => {

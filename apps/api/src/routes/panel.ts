@@ -3,6 +3,7 @@ import { match } from "ts-pattern";
 
 import type { TelegramSettings } from "@catheder/shared";
 
+import type { PanelSessions } from "../panel-sessions";
 import type { Settings, Store } from "../store";
 import type { SendMessage } from "../telegram/delivery";
 
@@ -10,6 +11,7 @@ interface PanelOptions {
   store: Store;
   send: SendMessage;
   requestPoll: () => Promise<boolean>;
+  sessions: PanelSessions;
 }
 
 const publicSettings = ({ token, chatId, enabled, richNews }: Settings): TelegramSettings => ({
@@ -40,8 +42,48 @@ const filtersBody = t.Object({
   }),
 });
 
-const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
+const createPanel = ({ store, send, requestPoll, sessions }: PanelOptions) =>
   new Elysia({ prefix: "/api" })
+    .get("/session", ({ request, set }) => {
+      set.headers["cache-control"] = "no-store";
+      return { authenticated: sessions.authorized(request) };
+    })
+    .post(
+      "/session/login",
+      async ({ body, request, set, status }) => {
+        set.headers["cache-control"] = "no-store";
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        const result = await sessions.login(body.password, request);
+        return match(result)
+          .with({ kind: "denied" }, () => status(401, { error: "Неверный пароль" }))
+          .with({ kind: "limited" }, () => {
+            set.headers["retry-after"] = "60";
+            return status(429, { error: "Слишком много попыток. Попробуй через минуту." });
+          })
+          .with({ kind: "authenticated" }, ({ cookie }) => {
+            set.headers["set-cookie"] = cookie;
+            return { authenticated: true };
+          })
+          .exhaustive();
+      },
+      { body: t.Object({ password: t.String({ minLength: 1, maxLength: 256 }) }) },
+    )
+    .post("/session/logout", ({ request, set, status }) => {
+      set.headers["cache-control"] = "no-store";
+      if (!hasPanelHeader(request)) {
+        return status(403, { error: "Запрос отклонён" });
+      }
+      set.headers["set-cookie"] = sessions.logout(request);
+      return { authenticated: false };
+    })
+    .onBeforeHandle(({ request, set, status }) => {
+      set.headers["cache-control"] = "no-store";
+      if (!sessions.authorized(request)) {
+        return status(401, { error: "Войди в панель" });
+      }
+    })
     .get("/health", () => ({ status: "ok" as const }))
     .get("/queue", () => ({ jobs: store.list() }))
     .post(

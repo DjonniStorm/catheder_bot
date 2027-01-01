@@ -8,6 +8,8 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: "8000"
       API_DB: /data/api.sqlite3
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in infra/.env}"
+      PANEL_SECURE_COOKIES: "${PANEL_SECURE_COOKIES:-0}"
       POLLER_CONTROL_URL: http://poller:8002/check
       TELEGRAM_POLLING: "${TELEGRAM_POLLING:-1}"
       WEBHOOK_SECRET: "${WEBHOOK_SECRET:?Set WEBHOOK_SECRET in infra/.env}"

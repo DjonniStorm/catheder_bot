@@ -8,8 +8,13 @@
   });
 </script>
 
-<dialog bind:this={dialog} class="help-dialog" onclose={onClose}>
-  <h2>Как подключить чат</h2>
+<dialog
+  bind:this={dialog}
+  class="help-dialog"
+  aria-labelledby="connect-chat-help-title"
+  onclose={onClose}
+>
+  <h2 id="connect-chat-help-title">Как подключить чат</h2>
   <ol>
     <li>Добавь бота в группу или канал Telegram.</li>
     <li>Выдай ему права на публикацию сообщений.</li>

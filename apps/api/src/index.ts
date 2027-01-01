@@ -18,6 +18,8 @@ const runtime = new ApiRuntime({
 const app = createApp({
   store,
   secret,
+  adminPassword: process.env.ADMIN_PASSWORD ?? "",
+  secureCookies: process.env.PANEL_SECURE_COOKIES === "1",
   send: sendMessage,
   requestPoll: () => runtime.requestPoll(),
 }).listen({
