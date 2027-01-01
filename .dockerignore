@@ -1,0 +1,11 @@
+.git
+.agents
+.codex
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.sqlite3
+**/*.sqlite3-*
+**/*cursor.txt
+**/*.log

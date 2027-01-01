@@ -1,6 +1,6 @@
 import type { TelegramChatType } from "@catheder/shared";
 
-import type { Store } from "./store";
+import type { Store } from "../store";
 
 type RecordValue = Record<string, unknown>;
 
@@ -20,22 +20,22 @@ const USER_UPDATE_FIELDS = [
   "poll_answer",
 ] as const;
 
-const isRecord = (value: unknown): value is RecordValue =>
+export const isRecord = (value: unknown): value is RecordValue =>
   typeof value === "object" && value !== null;
 
-const record = (value: unknown, key: string): RecordValue | null => {
+export const record = (value: unknown, key: string): RecordValue | null => {
   if (!isRecord(value) || !isRecord(value[key])) {
     return null;
   }
   return value[key];
 };
 
-const stringValue = (value: unknown, key: string): string | null => {
+export const stringValue = (value: unknown, key: string): string | null => {
   const found = isRecord(value) ? value[key] : null;
   return typeof found === "string" ? found : null;
 };
 
-const idValue = (value: unknown, key: string): string | null => {
+export const idValue = (value: unknown, key: string): string | null => {
   const found = isRecord(value) ? value[key] : null;
   return typeof found === "number" || typeof found === "string" ? String(found) : null;
 };
@@ -119,15 +119,18 @@ export class TelegramUpdateService {
     const member = record(update, "my_chat_member");
     const rights = record(member, "new_chat_member");
     const status = stringValue(rights, "status");
-    this.store.saveChat({
-      id: chatId,
-      type,
-      title: stringValue(chat, "title") ?? stringValue(chat, "first_name"),
-      username: stringValue(chat, "username"),
-      status: memberStatus(status),
-      canSend: canSendMessages(status, rights),
-      memberCount: null,
-    });
+    this.store.saveChat(
+      {
+        id: chatId,
+        type,
+        title: stringValue(chat, "title") ?? stringValue(chat, "first_name"),
+        username: stringValue(chat, "username"),
+        status: memberStatus(status),
+        canSend: status === null ? type === "private" : canSendMessages(status, rights),
+        memberCount: null,
+      },
+      rights !== null,
+    );
   }
 
   private saveUser(user: RecordValue | null, userId: string | null): void {

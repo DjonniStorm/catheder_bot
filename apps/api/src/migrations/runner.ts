@@ -36,6 +36,11 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 2,
+    name: "telegram-rich-news",
+    sql: "ALTER TABLE bot_settings ADD COLUMN richNews INTEGER NOT NULL DEFAULT 0",
+  },
 ];
 
 export class MigrationRunner {

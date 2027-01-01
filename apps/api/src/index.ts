@@ -1,7 +1,8 @@
 import { createApp } from "./app";
 import { ApiRuntime } from "./runtime";
 import { Store } from "./store";
-import { sendMessage } from "./telegram";
+import { sendMessage } from "./telegram/delivery";
+import { TelegramPolling } from "./telegram/polling";
 
 const secret = process.env.WEBHOOK_SECRET ?? "";
 if (secret.length < 16) {
@@ -20,18 +21,20 @@ const app = createApp({
   send: sendMessage,
   requestPoll: () => runtime.requestPoll(),
 }).listen({
-  hostname: "127.0.0.1",
+  hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? "8000"),
   maxRequestBodySize: 1_000_000,
 });
 store.recover();
+const polling = process.env.TELEGRAM_POLLING === "1" ? new TelegramPolling(store) : null;
 
 const shutdown = (): void => {
   runtime.stop();
+  polling?.stop();
 };
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);
 console.log(`API: ${app.server?.url.href ?? "запущен"}`);
-await runtime.runDelivery();
+await Promise.all([runtime.runDelivery(), polling?.run()]);
 await app.stop();
 store.close();

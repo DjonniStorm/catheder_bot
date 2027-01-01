@@ -1,23 +1,31 @@
 <script lang="ts">
-  import { CircleHelp } from "@lucide/svelte";
+  import { CircleHelp, Settings } from "@lucide/svelte";
   import { onMount } from "svelte";
 
   import type { PollState, QueueJob, TelegramSettings } from "@catheder/shared";
 
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
+  import Tooltip from "$lib/components/ui/Tooltip.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
+  import { Input } from "$lib/components/ui/input";
+  import { formatPollTime } from "$lib/poll-time";
 
   import { Resource } from "../resource.svelte";
 
   const queue = new Resource<QueueJob[]>();
   const poll = new Resource<PollState>();
+  const interval = new Resource<{ intervalMinutes: number | null }>();
   const settings = new Resource<TelegramSettings>();
   let checking = $state(false);
   let checkMessage = $state("");
-  let retryHelpOpen = $state(false);
+  let intervalDraft = $state<number | undefined>();
+  let savingInterval = $state(false);
+  let intervalMessage = $state("");
+  let intervalDialog = $state<HTMLDialogElement>();
+  let retryHelp = $state<HTMLDialogElement>();
   const latest = $derived(poll.data?.latest);
   const statusText = $derived(
     latest === undefined
@@ -30,6 +38,7 @@
   const load = () => {
     void queue.load(() => panelApi.queue());
     void poll.load(() => panelApi.poll());
+    void interval.load(() => panelApi.pollInterval());
     void settings.load(() => panelApi.settings());
   };
   onMount(() => {
@@ -37,9 +46,27 @@
     return () => {
       queue.dispose();
       poll.dispose();
+      interval.dispose();
       settings.dispose();
     };
   });
+
+  const saveInterval = async (event: SubmitEvent): Promise<void> => {
+    event.preventDefault();
+    const minutes = intervalDraft ?? interval.data?.intervalMinutes ?? 5;
+    savingInterval = true;
+    intervalMessage = "";
+    try {
+      await panelApi.savePollInterval(minutes).promise;
+      checkMessage = "Интервал сохранён. Применится после ближайшей проверки.";
+      intervalDialog?.close();
+      await interval.load(() => panelApi.pollInterval());
+    } catch {
+      intervalMessage = "Не удалось сохранить интервал.";
+    } finally {
+      savingInterval = false;
+    }
+  };
 
   const checkSite = async () => {
     checking = true;
@@ -68,15 +95,37 @@
 
 <section class="poll-panel">
   <div class="poll-copy">
-    <h1>Опрос сайта</h1>
+    <div class="flex items-center gap-2">
+      <h1>Опрос сайта</h1>
+      <Tooltip text="Настройки опроса">
+        {#snippet children(tooltipId)}
+          <Button
+            class="-translate-y-0.5"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Настройки опроса"
+            aria-haspopup="dialog"
+            aria-describedby={tooltipId}
+            disabled={savingInterval}
+            onclick={() => {
+              intervalDraft = interval.data?.intervalMinutes ?? 5;
+              intervalMessage = "";
+              intervalDialog?.showModal();
+            }}
+          >
+            <Settings size={16} />
+          </Button>
+        {/snippet}
+      </Tooltip>
+    </div>
     {#if latest}
       <p>
         {statusText}. Последний успех: {poll.data?.lastSuccessAt
-          ? new Date(poll.data.lastSuccessAt).toLocaleString("ru-RU")
+          ? formatPollTime(poll.data.lastSuccessAt)
           : "ещё не было"}.
       </p>
       {#if latest.nextCheckAt}<p class="meta">
-          Следующая проверка · {new Date(latest.nextCheckAt).toLocaleString("ru-RU")}
+          Следующая проверка · {formatPollTime(latest.nextCheckAt)}
         </p>{/if}
     {:else}
       <p>{statusText}</p>
@@ -89,27 +138,74 @@
   </Button>
 </section>
 
+<dialog
+  bind:this={intervalDialog}
+  class="queue-confirm w-[440px]"
+  aria-labelledby="poll-settings-title"
+>
+  <h2 id="poll-settings-title">Настройки опроса</h2>
+  <form class="mt-4" onsubmit={saveInterval}>
+    <label class="grid gap-2">
+      Интервал опроса, мин
+      <Input
+        type="number"
+        min={1}
+        max={1440}
+        required
+        bind:value={intervalDraft}
+        disabled={savingInterval}
+      />
+    </label>
+    <p class="mt-2 text-sm text-muted-foreground">
+      От 1 до 1440 минут. Новый интервал применяется после ближайшей проверки.
+    </p>
+    {#if intervalMessage}<p class="error-copy mt-2" role="alert">{intervalMessage}</p>{/if}
+    <div class="queue-actions">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={savingInterval}
+        onclick={() => intervalDialog?.close()}
+      >
+        Отмена
+      </Button>
+      <Button type="submit" disabled={savingInterval}>
+        {savingInterval ? "Сохраняю…" : "Сохранить"}
+      </Button>
+    </div>
+  </form>
+</dialog>
+
 <div class="queue-heading">
   <h2><a href="#queue">Очередь публикаций</a></h2>
-  <Button
-    variant="ghost"
-    size="icon"
-    aria-label="Как повторить отправку"
-    aria-expanded={retryHelpOpen}
-    aria-controls="overview-retry-help"
-    onclick={() => {
-      retryHelpOpen = !retryHelpOpen;
-    }}
-  >
-    <CircleHelp size={18} />
-  </Button>
+  <Tooltip text="Как повторить отправку">
+    {#snippet children(tooltipId)}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label="Как повторить отправку"
+        aria-describedby={tooltipId}
+        aria-haspopup="dialog"
+        onclick={() => retryHelp?.showModal()}
+      >
+        <CircleHelp size={18} />
+      </Button>
+    {/snippet}
+  </Tooltip>
 </div>
-{#if retryHelpOpen}
-  <p id="overview-retry-help" class="queue-help">
-    Открой <a href="#queue" class="underline">очередь публикаций</a>, найди строку с ошибкой и нажми
-    «Повторить» справа. Для нескольких строк отметь чекбоксы и нажми «Повторить выбранные».
-  </p>
-{/if}
+<dialog bind:this={retryHelp} class="queue-confirm" aria-labelledby="overview-retry-help">
+  <h2 id="overview-retry-help">Как повторить отправку</h2>
+  <ol class="list-decimal space-y-2 pl-5">
+    <li>Открой очередь публикаций.</li>
+    <li>Нажми «Повторить» в строке или отметь несколько строк и нажми «Повторить выбранные».</li>
+    <li>Подтверди повтор, если новость уже могла появиться в Telegram.</li>
+  </ol>
+  <p class="mt-3">Чтобы очередь отправляла новости, включи автопубликацию в настройках Telegram.</p>
+  <div class="queue-actions">
+    <Button variant="outline" onclick={() => retryHelp?.close()}>Закрыть</Button>
+    <Button href="#queue" onclick={() => retryHelp?.close()}>Открыть очередь</Button>
+  </div>
+</dialog>
 <Card.Root class="queue-surface">
   <Card.Content>
     {#if queue.loading && queue.data === null}

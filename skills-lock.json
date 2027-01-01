@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "shadcn-svelte": {
+      "commit": "664e76ca6241483bbc93c86dde2cf118e0b93f39",
+      "computedHash": "22a09d8fa8f7278d23467b167aed562b24810e1fee34da9cb2955375f8613cbf",
+      "skillPath": "skills/shadcn-svelte/SKILL.md",
+      "source": "huntabyte/shadcn-svelte",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

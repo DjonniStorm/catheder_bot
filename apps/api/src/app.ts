@@ -5,7 +5,7 @@ import { panelRoutes } from "./routes/panel";
 import { staticRoutes } from "./routes/static";
 import { webhookRoutes } from "./routes/webhooks";
 import type { Store } from "./store";
-import type { SendMessage } from "./telegram";
+import type { SendMessage } from "./telegram/delivery";
 
 interface ApiOptions {
   store: Store;

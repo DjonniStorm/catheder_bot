@@ -1,5 +1,5 @@
 import type { Store } from "./store";
-import { deliverNext, sendMessage } from "./telegram";
+import { deliverNext, sendMessage } from "./telegram/delivery";
 
 interface RuntimeOptions {
   store: Store;
@@ -20,7 +20,13 @@ export class ApiRuntime {
         headers: { authorization: `Bearer ${this.options.secret}` },
         signal: AbortSignal.timeout(3000),
       });
-      return response.ok;
+      if (!response.ok) {
+        return false;
+      }
+      const body: unknown = await response.json();
+      return (
+        typeof body === "object" && body !== null && "accepted" in body && body.accepted === true
+      );
     } catch {
       return false;
     }

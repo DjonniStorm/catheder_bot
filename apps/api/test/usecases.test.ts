@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { Store } from "../src/store";
-import { TelegramUpdateService } from "../src/telegram-update";
+import { TelegramUpdateService } from "../src/telegram/updates";
 
 const update = {
   update_id: 1001,
@@ -13,7 +13,34 @@ const update = {
 };
 
 describe("Telegram chat use cases", () => {
-  test("retries only failed deliveries unless uncertainty is explicitly accepted", () => {
+  test("queues an existing news item for a writable chat once without a subscription", () => {
+    const store = new Store(":memory:");
+    try {
+      const service = new TelegramUpdateService(store);
+      service.handle(update);
+      store.receive({
+        id: 1,
+        title: "Старая новость",
+        text: "Текст",
+        publishedAt: null,
+        url: "https://example.test/1",
+      });
+      expect(store.queueForChat(2, "-10")).toBe("missing-news");
+      expect(store.queueForChat(1, "-42")).toBe("invalid-chat");
+      expect(store.queueForChat(1, "-10")).toBe("queued");
+      expect(store.queueForChat(1, "-10")).toBe("exists");
+      expect(store.list().find((job) => job.chatId === "-10")).toMatchObject({
+        id: 1,
+        chatTitle: "Кафедра",
+        state: "pending",
+        attempts: 0,
+      });
+      expect(store.claim(Date.now())?.chatId).toBe("-10");
+    } finally {
+      store.close();
+    }
+  });
+  test("requires confirmation to retry deliveries that might already be visible", () => {
     const store = new Store(":memory:");
     for (const id of [1, 2, 3]) {
       store.receive({
@@ -34,7 +61,14 @@ describe("Telegram chat use cases", () => {
     expect(store.retryDeliveries(null)).toBe(1);
     expect(store.retryDeliveries([{ id: 2, chatId: null }])).toBe(0);
     expect(store.retryDeliveries([{ id: 2, chatId: null }], true)).toBe(1);
-    expect(store.retryDeliveries([{ id: 3, chatId: null }], true)).toBe(0);
+    expect(store.retryDeliveries([{ id: 3, chatId: null }])).toBe(0);
+    expect(store.retryDeliveries([{ id: 3, chatId: null }], true)).toBe(1);
+    expect(
+      store.retryDeliveries([
+        { id: 1, chatId: null },
+        { id: 1, chatId: null },
+      ]),
+    ).toBe(1);
     store.close();
   });
   test("registers chat, user and update idempotently", () => {

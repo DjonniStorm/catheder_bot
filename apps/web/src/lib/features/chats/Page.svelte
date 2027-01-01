@@ -7,6 +7,7 @@
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import PageHeading from "$lib/components/layout/PageHeading.svelte";
+  import Tooltip from "$lib/components/ui/Tooltip.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -133,15 +134,20 @@
   </Card.Content>
 </Card.Root>
 
-<Button
-  variant="ghost"
-  class="help-trigger"
-  onclick={() => {
-    help = true;
-  }}
->
-  <CircleQuestionMark size={16} />Как подключить чат?
-</Button>
+<Tooltip text="Как подключить бота к группе или каналу">
+  {#snippet children(tooltipId)}
+    <Button
+      variant="ghost"
+      class="help-trigger"
+      aria-describedby={tooltipId}
+      onclick={() => {
+        help = true;
+      }}
+    >
+      <CircleQuestionMark size={16} />Как подключить чат?
+    </Button>
+  {/snippet}
+</Tooltip>
 
 {#if selected}
   <Subscription
