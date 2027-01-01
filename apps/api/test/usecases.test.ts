@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { Store } from "../src/store";
-import { TelegramUpdateService } from "../src/telegram-update";
+import { TelegramUpdateService } from "../src/telegram/updates";
 
 const update = {
   update_id: 1001,
@@ -13,7 +13,7 @@ const update = {
 };
 
 describe("Telegram chat use cases", () => {
-  test("retries only failed deliveries unless uncertainty is explicitly accepted", () => {
+  test("requires confirmation to retry deliveries that might already be visible", () => {
     const store = new Store(":memory:");
     for (const id of [1, 2, 3]) {
       store.receive({
@@ -34,7 +34,14 @@ describe("Telegram chat use cases", () => {
     expect(store.retryDeliveries(null)).toBe(1);
     expect(store.retryDeliveries([{ id: 2, chatId: null }])).toBe(0);
     expect(store.retryDeliveries([{ id: 2, chatId: null }], true)).toBe(1);
-    expect(store.retryDeliveries([{ id: 3, chatId: null }], true)).toBe(0);
+    expect(store.retryDeliveries([{ id: 3, chatId: null }])).toBe(0);
+    expect(store.retryDeliveries([{ id: 3, chatId: null }], true)).toBe(1);
+    expect(
+      store.retryDeliveries([
+        { id: 1, chatId: null },
+        { id: 1, chatId: null },
+      ]),
+    ).toBe(1);
     store.close();
   });
   test("registers chat, user and update idempotently", () => {

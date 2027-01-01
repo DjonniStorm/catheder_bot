@@ -1,6 +1,6 @@
 import type { TelegramChatType } from "@catheder/shared";
 
-import type { Store } from "./store";
+import type { Store } from "../store";
 
 type RecordValue = Record<string, unknown>;
 
@@ -20,22 +20,22 @@ const USER_UPDATE_FIELDS = [
   "poll_answer",
 ] as const;
 
-const isRecord = (value: unknown): value is RecordValue =>
+export const isRecord = (value: unknown): value is RecordValue =>
   typeof value === "object" && value !== null;
 
-const record = (value: unknown, key: string): RecordValue | null => {
+export const record = (value: unknown, key: string): RecordValue | null => {
   if (!isRecord(value) || !isRecord(value[key])) {
     return null;
   }
   return value[key];
 };
 
-const stringValue = (value: unknown, key: string): string | null => {
+export const stringValue = (value: unknown, key: string): string | null => {
   const found = isRecord(value) ? value[key] : null;
   return typeof found === "string" ? found : null;
 };
 
-const idValue = (value: unknown, key: string): string | null => {
+export const idValue = (value: unknown, key: string): string | null => {
   const found = isRecord(value) ? value[key] : null;
   return typeof found === "number" || typeof found === "string" ? String(found) : null;
 };

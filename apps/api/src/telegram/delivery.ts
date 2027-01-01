@@ -1,6 +1,6 @@
 import type { News } from "@catheder/shared";
 
-import type { Settings, Store } from "./store";
+import type { Settings, Store } from "../store";
 
 type SendResult =
   | { kind: "sent"; messageId: number }
@@ -13,7 +13,11 @@ interface DeliveryOutcome {
   error: string | null;
 }
 
-export type SendMessage = (settings: Settings, text: string) => Promise<SendResult>;
+export type SendMessage = (
+  settings: Settings,
+  text: string,
+  richHtml?: string,
+) => Promise<SendResult>;
 
 const retryDelay = (body: unknown): number => {
   if (typeof body !== "object" || body === null || !("parameters" in body)) {
@@ -49,14 +53,16 @@ const getMessageId = (body: unknown): number | null => {
   return typeof messageId === "number" && Number.isSafeInteger(messageId) ? messageId : null;
 };
 
-export const sendMessage: SendMessage = async (settings, text) => {
+export const sendMessage: SendMessage = async (settings, text, richHtml) => {
   try {
-    const response = await fetch(`https://api.telegram.org/bot${settings.token}/sendMessage`, {
+    const method = richHtml === undefined ? "sendMessage" : "sendRichMessage";
+    const content = richHtml === undefined ? { text } : { rich_message: { html: richHtml } };
+    const response = await fetch(`https://api.telegram.org/bot${settings.token}/${method}`, {
       method: "POST",
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: settings.chatId, text }),
+      body: JSON.stringify({ chat_id: settings.chatId, ...content }),
     });
     const body: unknown = await response.json().catch(() => null);
     if (response.status === 429 || response.status >= 500) {
@@ -89,6 +95,26 @@ export const formatNews = (news: News): string => {
   return content.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/u, "") + "…" + link;
 };
 
+const escapeHtml = (value: string): string =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
+const formatRichNews = (news: News): string => {
+  const paragraphs = news.text
+    .slice(0, 24_000)
+    .split(/\n+/u)
+    .filter((line) => line.trim() !== "");
+  const body = paragraphs
+    .slice(0, 400)
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join("");
+  const date = news.publishedAt === null ? "" : `<p>${escapeHtml(news.publishedAt)}</p>`;
+  return `<h1>${escapeHtml(news.title)}</h1>${date}<details><summary>Подробности</summary>${body}</details><p><a href="${escapeHtml(news.url)}">Читать на сайте ↗</a></p>`;
+};
+
 export const deliverNext = async (
   store: Store,
   send: SendMessage,
@@ -103,7 +129,11 @@ export const deliverNext = async (
     return false;
   }
   const targetSettings = job.chatId === null ? settings : { ...settings, chatId: job.chatId };
-  const result = await send(targetSettings, formatNews(job));
+  const result = await send(
+    targetSettings,
+    formatNews(job),
+    settings.richNews === true ? formatRichNews(job) : undefined,
+  );
   const finish = (outcome: DeliveryOutcome): void => {
     if (job.chatId === null) {
       store.finish(job.id, outcome);

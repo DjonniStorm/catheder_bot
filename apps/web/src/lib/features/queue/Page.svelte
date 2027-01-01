@@ -25,7 +25,7 @@
   let retryDialog = $state<HTMLDialogElement>();
 
   const jobKey = (job: Pick<QueueJob, "id" | "chatId">) => JSON.stringify([job.id, job.chatId]);
-  const canRetry = (job: QueueJob) => job.state === "failed" || job.state === "uncertain";
+  const canRetry = (job: QueueJob) => job.state !== "sending";
   const retryable = $derived((queue.data ?? []).filter(canRetry));
   const selectedJobs = $derived(retryable.filter((job) => selected.has(jobKey(job))));
   const hasFailed = $derived(retryable.some((job) => job.state === "failed"));
@@ -51,7 +51,7 @@
   const runRetry = async (
     body:
       | { allFailed: true }
-      | { targets: { id: number; chatId: string | null }[]; allowUncertain?: boolean },
+      | { targets: { id: number; chatId: string | null }[]; confirmDuplicate?: boolean },
   ) => {
     retrying = true;
     message = "";
@@ -72,7 +72,7 @@
     if (targets.length === 0) {
       return;
     }
-    if (jobs.some((job) => job.state === "uncertain")) {
+    if (jobs.some((job) => job.state === "uncertain" || job.state === "sent")) {
       confirmation = { targets };
       retryDialog?.showModal();
       return;
@@ -245,8 +245,11 @@
     confirmation = null;
   }}
 >
-  <h2>Повторить неподтверждённую отправку?</h2>
-  <p>Telegram мог уже доставить сообщение. Повтор может создать дубликат.</p>
+  <h2>Повторить отправку?</h2>
+  <p>
+    Среди выбранных есть отправленные или неподтверждённые публикации. В Telegram могут появиться
+    дубликаты.
+  </p>
   <div class="queue-actions">
     <Button variant="outline" onclick={() => retryDialog?.close()}>Отмена</Button>
     <Button
@@ -254,7 +257,7 @@
         const targets = confirmation?.targets;
         retryDialog?.close();
         if (targets) {
-          void runRetry({ targets, allowUncertain: true });
+          void runRetry({ targets, confirmDuplicate: true });
         }
       }}
     >

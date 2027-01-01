@@ -33,6 +33,7 @@ export interface TelegramSettings {
   hasToken: boolean;
   chatId: string;
   enabled: boolean;
+  richNews: boolean;
 }
 
 export type TelegramChatType = "private" | "group" | "supergroup" | "channel";

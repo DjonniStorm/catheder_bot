@@ -17,7 +17,7 @@
   const settings = new Resource<TelegramSettings>();
   let checking = $state(false);
   let checkMessage = $state("");
-  let retryHelpOpen = $state(false);
+  let retryHelp = $state<HTMLDialogElement>();
   const latest = $derived(poll.data?.latest);
   const statusText = $derived(
     latest === undefined
@@ -95,21 +95,25 @@
     variant="ghost"
     size="icon"
     aria-label="Как повторить отправку"
-    aria-expanded={retryHelpOpen}
-    aria-controls="overview-retry-help"
-    onclick={() => {
-      retryHelpOpen = !retryHelpOpen;
-    }}
+    aria-haspopup="dialog"
+    onclick={() => retryHelp?.showModal()}
   >
     <CircleHelp size={18} />
   </Button>
 </div>
-{#if retryHelpOpen}
-  <p id="overview-retry-help" class="queue-help">
-    Открой <a href="#queue" class="underline">очередь публикаций</a>, найди строку с ошибкой и нажми
-    «Повторить» справа. Для нескольких строк отметь чекбоксы и нажми «Повторить выбранные».
-  </p>
-{/if}
+<dialog bind:this={retryHelp} class="queue-confirm" aria-labelledby="overview-retry-help">
+  <h2 id="overview-retry-help">Как повторить отправку</h2>
+  <ol class="list-decimal space-y-2 pl-5">
+    <li>Открой очередь публикаций.</li>
+    <li>Нажми «Повторить» в строке или отметь несколько строк и нажми «Повторить выбранные».</li>
+    <li>Подтверди повтор, если новость уже могла появиться в Telegram.</li>
+  </ol>
+  <p class="mt-3">Чтобы очередь отправляла новости, включи автопубликацию в настройках Telegram.</p>
+  <div class="queue-actions">
+    <Button variant="outline" onclick={() => retryHelp?.close()}>Закрыть</Button>
+    <Button href="#queue" onclick={() => retryHelp?.close()}>Открыть очередь</Button>
+  </div>
+</dialog>
 <Card.Root class="queue-surface">
   <Card.Content>
     {#if queue.loading && queue.data === null}

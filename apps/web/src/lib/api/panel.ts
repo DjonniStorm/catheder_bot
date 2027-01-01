@@ -51,7 +51,7 @@ export class PanelApi {
   retryQueue(
     body:
       | { allFailed: true }
-      | { targets: { id: number; chatId: string | null }[]; allowUncertain?: boolean },
+      | { targets: { id: number; chatId: string | null }[]; confirmDuplicate?: boolean },
   ): Task<{ retried: number }> {
     return panelRequests.run({ key: "queue-retry", policy: "exclusive" }, async ({ signal }) =>
       unwrapPanelResult(await this.client.api.queue.retry.post(body, { fetch: { signal } })),
@@ -88,6 +88,7 @@ export class PanelApi {
     settings: Pick<TelegramSettings, "chatId" | "enabled"> & {
       token?: string;
       clearToken?: boolean;
+      richNews?: boolean;
     },
   ): Task<TelegramSettings> {
     return panelRequests.run({ key: "save-settings", policy: "exclusive" }, async ({ signal }) =>

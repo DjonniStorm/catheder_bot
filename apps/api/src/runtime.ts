@@ -1,5 +1,5 @@
 import type { Store } from "./store";
-import { deliverNext, sendMessage } from "./telegram";
+import { deliverNext, sendMessage } from "./telegram/delivery";
 
 interface RuntimeOptions {
   store: Store;

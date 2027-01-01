@@ -17,8 +17,9 @@ import type {
 import { defaultNewsFilters, matchesNewsFilters, parseNewsFilters } from "./filters";
 import { MigrationRunner } from "./migrations/runner";
 
-export interface Settings extends Omit<TelegramSettings, "hasToken"> {
+export interface Settings extends Omit<TelegramSettings, "hasToken" | "richNews"> {
   token: string;
+  richNews?: boolean;
 }
 
 interface Job extends QueueJob {
@@ -88,7 +89,7 @@ export class Store {
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
       token TEXT NOT NULL, chatId TEXT NOT NULL, enabled INTEGER NOT NULL
     );
-    INSERT OR IGNORE INTO bot_settings VALUES (1, '', '', 0);
+    INSERT OR IGNORE INTO bot_settings(singleton, token, chatId, enabled) VALUES (1, '', '', 0);
     CREATE TABLE IF NOT EXISTS poll_state (
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
       checkedAt TEXT NOT NULL, ok INTEGER NOT NULL, error TEXT, nextCheckAt TEXT NOT NULL,
@@ -130,20 +131,32 @@ export class Store {
 
   getSettings(): Settings {
     const row = this.db
-      .query<Omit<Settings, "enabled"> & { enabled: number }, []>(
-        "SELECT token, chatId, enabled FROM bot_settings WHERE singleton = 1",
+      .query<Omit<Settings, "enabled" | "richNews"> & { enabled: number; richNews: number }, []>(
+        "SELECT token, chatId, enabled, richNews FROM bot_settings WHERE singleton = 1",
       )
       .get();
     if (row === null) {
       throw new Error("Missing bot settings");
     }
-    return { ...row, token: row.token.trim(), enabled: row.enabled === 1 };
+    return {
+      ...row,
+      token: row.token.trim(),
+      enabled: row.enabled === 1,
+      richNews: row.richNews === 1,
+    };
   }
 
   saveSettings(settings: Settings): void {
     this.db
-      .query("UPDATE bot_settings SET token = ?, chatId = ?, enabled = ? WHERE singleton = 1")
-      .run(settings.token.trim(), settings.chatId, Number(settings.enabled));
+      .query(
+        "UPDATE bot_settings SET token = ?, chatId = ?, enabled = ?, richNews = COALESCE(?, richNews) WHERE singleton = 1",
+      )
+      .run(
+        settings.token.trim(),
+        settings.chatId,
+        Number(settings.enabled),
+        settings.richNews === undefined ? null : Number(settings.richNews),
+      );
   }
 
   getPollStatus(): PollState {
@@ -190,13 +203,12 @@ export class Store {
 
   retryDeliveries(
     targets: { id: number; chatId: string | null }[] | null,
-    allowUncertain = false,
+    confirmDuplicate = false,
   ): number {
     return this.db.transaction(() => {
-      const state =
-        allowUncertain && targets !== null
-          ? "state IN ('failed', 'uncertain')"
-          : "state = 'failed'";
+      const state = confirmDuplicate
+        ? "state IN ('pending', 'failed', 'uncertain', 'sent')"
+        : "state IN ('pending', 'failed')";
       if (targets === null) {
         const defaults = this.db
           .query(
@@ -211,17 +223,20 @@ export class Store {
         return defaults.changes + chats.changes;
       }
       let count = 0;
-      for (const { id, chatId } of targets) {
+      const uniqueTargets = new Map(
+        targets.map((target) => [JSON.stringify([target.id, target.chatId]), target]),
+      );
+      for (const { id, chatId } of uniqueTargets.values()) {
         const result =
           chatId === null
             ? this.db
                 .query(
-                  `UPDATE delivery SET state = 'pending', retryAt = 0, error = NULL WHERE id = ? AND ${state}`,
+                  `UPDATE delivery SET state = 'pending', retryAt = 0, error = NULL, messageId = NULL WHERE id = ? AND ${state}`,
                 )
                 .run(id)
             : this.db
                 .query(
-                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL WHERE newsId = ? AND chatId = ? AND ${state}`,
+                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL, messageId = NULL WHERE newsId = ? AND chatId = ? AND ${state}`,
                 )
                 .run(id, chatId);
         count += result.changes;

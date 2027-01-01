@@ -16,6 +16,7 @@
   let token = $state("");
   let chatId = $state("");
   let enabled = $state(false);
+  let richNews = $state(false);
   let clearToken = $state(false);
   let saving = $state(false);
   let testing = $state(false);
@@ -25,6 +26,7 @@
     if (settings.data) {
       chatId = settings.data.chatId;
       enabled = settings.data.enabled;
+      richNews = settings.data.richNews;
     }
   };
   onMount(() => {
@@ -38,6 +40,7 @@
       settings.data = await panelApi.saveSettings({
         chatId: chatId.trim(),
         enabled,
+        richNews,
         ...(token.trim() ? { token: token.trim() } : {}),
         clearToken,
       }).promise;
@@ -116,6 +119,13 @@
           <input type="checkbox" bind:checked={enabled} /><span>
             {enabled ? "Включена" : "Выключена"}
           </span>
+        </label>
+      </div>
+      <div class="setting-control">
+        <span>Формат публикаций</span>
+        <label class="switch-label">
+          <input type="checkbox" bind:checked={richNews} />
+          <span>{richNews ? "Расширенный" : "Обычный"}</span>
         </label>
       </div>
       <div class="setting-control">

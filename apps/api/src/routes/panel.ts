@@ -3,7 +3,7 @@ import { Elysia, t } from "elysia";
 import type { TelegramSettings } from "@catheder/shared";
 
 import type { Settings, Store } from "../store";
-import type { SendMessage } from "../telegram";
+import type { SendMessage } from "../telegram/delivery";
 
 interface PanelOptions {
   store: Store;
@@ -11,10 +11,11 @@ interface PanelOptions {
   requestPoll: () => Promise<boolean>;
 }
 
-const publicSettings = ({ token, chatId, enabled }: Settings): TelegramSettings => ({
+const publicSettings = ({ token, chatId, enabled, richNews }: Settings): TelegramSettings => ({
   hasToken: token !== "",
   chatId,
   enabled,
+  richNews: richNews === true,
 });
 const hasPanelHeader = (request: Request): boolean =>
   request.headers.get("x-panel-request") === "1";
@@ -24,6 +25,7 @@ const settingsBody = t.Object({
   clearToken: t.Optional(t.Boolean()),
   chatId: t.String({ pattern: "^(?:@[A-Za-z0-9_]+|-?\\d+)?$", maxLength: 100 }),
   enabled: t.Boolean(),
+  richNews: t.Optional(t.Boolean()),
 });
 
 const filtersBody = t.Object({
@@ -50,7 +52,7 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
         const retried =
           "allFailed" in body
             ? store.retryDeliveries(null)
-            : store.retryDeliveries(body.targets, body.allowUncertain === true);
+            : store.retryDeliveries(body.targets, body.confirmDuplicate === true);
         return { retried };
       },
       {
@@ -65,7 +67,7 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
                 }),
                 { minItems: 1, maxItems: 100 },
               ),
-              allowUncertain: t.Optional(t.Boolean()),
+              confirmDuplicate: t.Optional(t.Boolean()),
             },
             { additionalProperties: false },
           ),
@@ -88,7 +90,12 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
         if (body.enabled && (token === "" || body.chatId === "")) {
           return status(400, { error: "Укажи канал и токен для автопубликации" });
         }
-        const settings = { token, chatId: body.chatId, enabled: body.enabled };
+        const settings = {
+          token,
+          chatId: body.chatId,
+          enabled: body.enabled,
+          richNews: body.richNews ?? current.richNews ?? false,
+        };
         store.saveSettings(settings);
         return publicSettings(settings);
       },

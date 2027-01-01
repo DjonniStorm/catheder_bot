@@ -9352,7 +9352,7 @@
                 "characters": "ⓘ",
                 "absoluteBoundingBox": {
                   "x": 40,
-                  "y": 7330,
+                  "y": 7385,
                   "width": 24,
                   "height": 20
                 },
@@ -9382,7 +9382,7 @@
                 "characters": "Сначала сохрани токен и получателя. Тест отправит сообщение этому получателю, даже если автопубликация выключена.",
                 "absoluteBoundingBox": {
                   "x": 68,
-                  "y": 7330,
+                  "y": 7385,
                   "width": 1090,
                   "height": 20
                 },
@@ -9897,7 +9897,7 @@
                 "type": "TEXT",
                 "absoluteBoundingBox": {
                   "x": 40,
-                  "y": 7230,
+                  "y": 7285,
                   "width": 530,
                   "height": 21
                 },
@@ -9927,7 +9927,7 @@
                 "type": "RECTANGLE",
                 "absoluteBoundingBox": {
                   "x": 40,
-                  "y": 7255,
+                  "y": 7310,
                   "width": 530,
                   "height": 44
                 },
@@ -9956,6 +9956,66 @@
                 ],
                 "strokeWeight": 1,
                 "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "30:17-rich-67",
+                "name": "Формат публикаций",
+                "type": "TEXT",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 7203,
+                  "width": 530,
+                  "height": 21
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.09803921568627451,
+                      "g": 0.16862745098039217,
+                      "b": 0.12549019607843137,
+                      "a": 1
+                    }
+                  }
+                ],
+                "characters": "Формат публикаций",
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontSize": 14,
+                  "fontWeight": 600,
+                  "lineHeightPx": 20,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "30:17-rich-89",
+                "name": "□ Обычный",
+                "type": "TEXT",
+                "absoluteBoundingBox": {
+                  "x": 40,
+                  "y": 7225,
+                  "width": 530,
+                  "height": 21
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.09803921568627451,
+                      "g": 0.16862745098039217,
+                      "b": 0.12549019607843137,
+                      "a": 1
+                    }
+                  }
+                ],
+                "characters": "□ Обычный",
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontSize": 14,
+                  "fontWeight": 600,
+                  "lineHeightPx": 20,
+                  "textAlignHorizontal": "LEFT"
+                }
               }
             ]
           },
@@ -9988,7 +10048,7 @@
                 "characters": "ⓘ",
                 "absoluteBoundingBox": {
                   "x": 1280,
-                  "y": 7330,
+                  "y": 7385,
                   "width": 24,
                   "height": 20
                 },
@@ -10018,7 +10078,7 @@
                 "characters": "Сначала сохрани токен и получателя. Тест отправит сообщение этому получателю, даже если автопубликация выключена.",
                 "absoluteBoundingBox": {
                   "x": 1308,
-                  "y": 7330,
+                  "y": 7385,
                   "width": 1090,
                   "height": 20
                 },
@@ -10533,7 +10593,7 @@
                 "type": "TEXT",
                 "absoluteBoundingBox": {
                   "x": 1280,
-                  "y": 7230,
+                  "y": 7285,
                   "width": 530,
                   "height": 21
                 },
@@ -10563,7 +10623,7 @@
                 "type": "RECTANGLE",
                 "absoluteBoundingBox": {
                   "x": 1280,
-                  "y": 7255,
+                  "y": 7310,
                   "width": 530,
                   "height": 44
                 },
@@ -10592,6 +10652,66 @@
                 ],
                 "strokeWeight": 1,
                 "strokeAlign": "INSIDE"
+              },
+              {
+                "id": "31:17-rich-67",
+                "name": "Формат публикаций",
+                "type": "TEXT",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 7203,
+                  "width": 530,
+                  "height": 21
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9372549019607843,
+                      "g": 0.9529411764705882,
+                      "b": 0.9372549019607843,
+                      "a": 1
+                    }
+                  }
+                ],
+                "characters": "Формат публикаций",
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontSize": 14,
+                  "fontWeight": 600,
+                  "lineHeightPx": 20,
+                  "textAlignHorizontal": "LEFT"
+                }
+              },
+              {
+                "id": "31:17-rich-89",
+                "name": "□ Обычный",
+                "type": "TEXT",
+                "absoluteBoundingBox": {
+                  "x": 1280,
+                  "y": 7225,
+                  "width": 530,
+                  "height": 21
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {
+                      "r": 0.9372549019607843,
+                      "g": 0.9529411764705882,
+                      "b": 0.9372549019607843,
+                      "a": 1
+                    }
+                  }
+                ],
+                "characters": "□ Обычный",
+                "style": {
+                  "fontFamily": "Geist",
+                  "fontSize": 14,
+                  "fontWeight": 600,
+                  "lineHeightPx": 20,
+                  "textAlignHorizontal": "LEFT"
+                }
               }
             ]
           },
@@ -15281,7 +15401,7 @@
               },
               {
                 "id": "42:7",
-                "name": "▸ Время и аудитории",
+                "name": "▸ Подробности",
                 "type": "TEXT",
                 "absoluteBoundingBox": {
                   "x": 550,
@@ -15300,7 +15420,7 @@
                     }
                   }
                 ],
-                "characters": "▸ Время и аудитории",
+                "characters": "▸ Подробности",
                 "style": {
                   "fontFamily": "Geist",
                   "fontSize": 15,
@@ -15561,7 +15681,7 @@
               },
               {
                 "id": "43:7",
-                "name": "▸ Время и аудитории",
+                "name": "▸ Подробности",
                 "type": "TEXT",
                 "absoluteBoundingBox": {
                   "x": 2080,
@@ -15580,7 +15700,7 @@
                     }
                   }
                 ],
-                "characters": "▸ Время и аудитории",
+                "characters": "▸ Подробности",
                 "style": {
                   "fontFamily": "Geist",
                   "fontSize": 15,
@@ -15811,7 +15931,7 @@
               },
               {
                 "id": "44:6",
-                "name": "▾ Время и аудитории",
+                "name": "▾ Подробности",
                 "type": "TEXT",
                 "absoluteBoundingBox": {
                   "x": 1060,
@@ -15830,7 +15950,7 @@
                     }
                   }
                 ],
-                "characters": "▾ Время и аудитории",
+                "characters": "▾ Подробности",
                 "style": {
                   "fontFamily": "Geist",
                   "fontSize": 15,
@@ -16121,7 +16241,7 @@
               },
               {
                 "id": "45:6",
-                "name": "▾ Время и аудитории",
+                "name": "▾ Подробности",
                 "type": "TEXT",
                 "absoluteBoundingBox": {
                   "x": 2590,
@@ -16140,7 +16260,7 @@
                     }
                   }
                 ],
-                "characters": "▾ Время и аудитории",
+                "characters": "▾ Подробности",
                 "style": {
                   "fontFamily": "Geist",
                   "fontSize": 15,
