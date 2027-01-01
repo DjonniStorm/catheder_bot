@@ -14,6 +14,28 @@ import type { Task } from "./requests";
 export class PanelApi {
   private readonly client = createPanelClient(window.location.origin);
 
+  session(): Task<{ authenticated: boolean }> {
+    return this.read("panel-session", async (signal) =>
+      unwrapPanelResult(await this.client.api.session.get({ fetch: { signal } })),
+    );
+  }
+
+  login(password: string): Task<{ authenticated: boolean }> {
+    return panelRequests.run({ key: "panel-login", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(
+        await this.client.api.session.login.post({ password }, { fetch: { signal } }),
+      ),
+    );
+  }
+
+  logout(): Task<{ authenticated: boolean }> {
+    return panelRequests.run({ key: "panel-logout", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(
+        await this.client.api.session.logout.post(undefined, { fetch: { signal } }),
+      ),
+    );
+  }
+
   private read<T>(key: string, fetcher: (signal: AbortSignal) => Promise<T>): Task<T> {
     return panelRequests.run({ key, policy: "latest", retryRead: true }, ({ signal }) =>
       fetcher(signal),

@@ -23,6 +23,11 @@
           "if (pm.variables.get(\"baseUrl\") !== \"http://127.0.0.1:8011\") {",
           "  console.error(\"Эта коллекция проверяет только локальный Postman fixture.\");",
           "  pm.execution.skipRequest();",
+          "}",
+          "const session = pm.collectionVariables.get(\"panelSession\");",
+          "const path = pm.request.url.getPath();",
+          "if (session && path.startsWith(\"/api/\") && path !== \"/api/session/login\") {",
+          "  pm.request.headers.upsert({ key: \"Cookie\", value: session });",
           "}"
         ]
       }
@@ -64,6 +69,41 @@
             "header": [],
             "url": "{{baseUrl}}/health"
           }
+        },
+        {
+          "name": "Вход администратора",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-panel-request",
+                "value": "1"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\":\"postman-fixture-admin-only\"}"
+            },
+            "url": "{{baseUrl}}/api/session/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.expect(pm.response.code).to.equal(200));",
+                  "const cookie = (pm.response.headers.get(\"Set-Cookie\") || \"\").split(\";\")[0];",
+                  "pm.test(\"Получена сессия\", () => pm.expect(cookie).to.match(/^catheder_session=/));",
+                  "pm.collectionVariables.set(\"panelSession\", cookie);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Health панели",

@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { tabsListVariants, type TabsListVariant } from "./variants";
   import { Tabs as TabsPrimitive } from "bits-ui";
 
   import { cn } from "$lib/utils.js";
+
+  import { type TabsListVariant, tabsListVariants } from "./variants";
 
   let {
     ref = $bindable(null),

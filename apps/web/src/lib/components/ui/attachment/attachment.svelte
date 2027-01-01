@@ -1,8 +1,14 @@
 <script lang="ts">
-  import { attachmentVariants, type AttachmentOrientation, type AttachmentSize, type AttachmentState } from "./variants";
   import type { HTMLAttributes } from "svelte/elements";
 
   import { type WithElementRef, cn } from "$lib/utils.js";
+
+  import {
+    type AttachmentOrientation,
+    type AttachmentSize,
+    type AttachmentState,
+    attachmentVariants,
+  } from "./variants";
 
   let {
     ref = $bindable(null),

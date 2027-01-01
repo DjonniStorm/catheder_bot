@@ -3,8 +3,12 @@
 
   import { Button } from "$lib/components/ui/button";
 
-  let { title, dark, onToggleTheme }: { title: string; dark: boolean; onToggleTheme: () => void } =
-    $props();
+  let {
+    title,
+    dark,
+    onToggleTheme,
+    onLogout,
+  }: { title: string; dark: boolean; onToggleTheme: () => void; onLogout?: () => void } = $props();
   const isOverview = $derived(title === "Обзор");
   const themeLabel = $derived(dark ? "Включить светлую тему" : "Включить тёмную тему");
 </script>
@@ -25,5 +29,6 @@
       {#if dark}<Sun size={16} />{:else}<Moon size={16} />{/if}
     </Button>
     {#if isOverview}<Button variant="outline" href="#settings">Настройки Telegram</Button>{/if}
+    {#if onLogout}<Button variant="ghost" onclick={onLogout}>Выйти</Button>{/if}
   </div>
 </header>

@@ -4,6 +4,8 @@ import type { PanelContract } from "@catheder/panel-contract";
 
 import { HttpError, RequestRunner } from "./requests";
 
+export const panelSessionExpired = "panel-session-expired";
+
 export const createPanelClient = (origin: string): ReturnType<typeof treaty<PanelContract>> =>
   treaty<PanelContract>(origin, {
     fetch: { credentials: "same-origin" },
@@ -18,6 +20,9 @@ interface PanelResult<T> {
 
 export const unwrapPanelResult = <T>(result: PanelResult<T>): T => {
   if (!result.response.ok) {
+    if (result.response.status === 401) {
+      window.dispatchEvent(new Event(panelSessionExpired));
+    }
     throw new HttpError(result.response.status, result.response.headers.get("retry-after"));
   }
   if (result.data === null) {

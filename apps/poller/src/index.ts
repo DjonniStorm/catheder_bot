@@ -170,7 +170,8 @@ export class Poller {
 
   private async refreshInterval(): Promise<void> {
     try {
-      const response = await fetch(`${this.config.apiUrl}/api/poll/interval`, {
+      const response = await fetch(`${this.config.apiUrl}/webhooks/poll/interval`, {
+        headers: { authorization: `Bearer ${this.config.secret}` },
         redirect: "error",
         signal: AbortSignal.timeout(3000),
       });

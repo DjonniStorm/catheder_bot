@@ -25,14 +25,14 @@
   bind:indeterminate
   {...restProps}
 >
-  {#snippet children({ checked, indeterminate })}
+  {#snippet children({ checked: itemChecked, indeterminate: itemIndeterminate })}
     <div
       data-slot="checkbox-indicator"
       class="[&>svg]:size-3.5 grid place-content-center text-current transition-none"
     >
-      {#if indeterminate}
+      {#if itemIndeterminate}
         <MinusIcon />
-      {:else if checked}
+      {:else if itemChecked}
         <CheckIcon />
       {/if}
     </div>

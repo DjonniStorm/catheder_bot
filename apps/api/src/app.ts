@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { match } from "ts-pattern";
 
+import { PanelSessions } from "./panel-sessions";
 import { panelRoutes } from "./routes/panel";
 import { staticRoutes } from "./routes/static";
 import { webhookRoutes } from "./routes/webhooks";
@@ -11,6 +12,8 @@ interface ApiOptions {
   store: Store;
   send: SendMessage;
   secret: string;
+  adminPassword: string;
+  secureCookies?: boolean;
   requestPoll: () => Promise<boolean>;
 }
 
@@ -23,7 +26,12 @@ const buildApp = (options: ApiOptions) =>
         .otherwise(() => status(500, { error: "Внутренняя ошибка API" })),
     )
     .get("/health", () => ({ status: "ok" as const }))
-    .use(panelRoutes(options))
+    .use(
+      panelRoutes({
+        ...options,
+        sessions: new PanelSessions(options.adminPassword, options.secureCookies),
+      }),
+    )
     .use(webhookRoutes(options))
     .use(staticRoutes);
 

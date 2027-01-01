@@ -20,10 +20,10 @@
 
 <Loader2Icon
   {role}
-  {...name != null ? { name } : {}}
-  {...color != null ? { color } : {}}
-  {...stroke != null ? { stroke } : {}}
-  {...legacyClassName != null ? { className: legacyClassName } : {}}
+  {...name !== undefined ? { name } : {}}
+  {...color !== undefined ? { color } : {}}
+  {...stroke !== undefined ? { stroke } : {}}
+  {...legacyClassName !== undefined ? { className: legacyClassName } : {}}
   aria-label={ariaLabel}
   class={cn("size-4 animate-spin", className)}
   {...restProps}
