@@ -119,15 +119,18 @@ export class TelegramUpdateService {
     const member = record(update, "my_chat_member");
     const rights = record(member, "new_chat_member");
     const status = stringValue(rights, "status");
-    this.store.saveChat({
-      id: chatId,
-      type,
-      title: stringValue(chat, "title") ?? stringValue(chat, "first_name"),
-      username: stringValue(chat, "username"),
-      status: memberStatus(status),
-      canSend: canSendMessages(status, rights),
-      memberCount: null,
-    });
+    this.store.saveChat(
+      {
+        id: chatId,
+        type,
+        title: stringValue(chat, "title") ?? stringValue(chat, "first_name"),
+        username: stringValue(chat, "username"),
+        status: memberStatus(status),
+        canSend: status === null ? type === "private" : canSendMessages(status, rights),
+        memberCount: null,
+      },
+      rights !== null,
+    );
   }
 
   private saveUser(user: RecordValue | null, userId: string | null): void {

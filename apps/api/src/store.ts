@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 
+import { isPublicationTarget } from "@catheder/shared";
 import type {
   News,
   NewsFilters,
@@ -95,6 +96,10 @@ export class Store {
       checkedAt TEXT NOT NULL, ok INTEGER NOT NULL, error TEXT, nextCheckAt TEXT NOT NULL,
       lastSuccessAt TEXT
     );
+    CREATE TABLE IF NOT EXISTS poll_settings (
+      singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+      intervalMinutes INTEGER NOT NULL CHECK (intervalMinutes BETWEEN 1 AND 1440)
+    );
   `);
     new MigrationRunner(this.db).apply();
   }
@@ -159,6 +164,24 @@ export class Store {
       );
   }
 
+  getPollInterval(): number | null {
+    return (
+      this.db
+        .query<{ intervalMinutes: number }, []>(
+          "SELECT intervalMinutes FROM poll_settings WHERE singleton = 1",
+        )
+        .get()?.intervalMinutes ?? null
+    );
+  }
+
+  savePollInterval(intervalMinutes: number): void {
+    this.db
+      .query(
+        "INSERT INTO poll_settings VALUES (1, ?) ON CONFLICT(singleton) DO UPDATE SET intervalMinutes = excluded.intervalMinutes",
+      )
+      .run(intervalMinutes);
+  }
+
   getPollStatus(): PollState {
     const row = this.db
       .query<Omit<PollStatus, "ok"> & { ok: number; lastSuccessAt: string | null }, []>(
@@ -190,15 +213,45 @@ export class Store {
     return this.db
       .query<QueueJob, []>(
         `
-      SELECT n.id, n.url, n.title, n.publishedAt, NULL AS chatId, d.state, d.attempts, d.retryAt, d.messageId, d.error
+      SELECT n.id AS id, n.url, n.title, n.publishedAt, NULL AS chatId, NULL AS chatTitle, d.state, d.attempts, d.retryAt, d.messageId, d.error
       FROM delivery d JOIN news n USING(id)
       UNION ALL
-      SELECT n.id, n.url, n.title, n.publishedAt, d.chatId, d.state, d.attempts, d.retryAt, d.messageId, d.error
-      FROM chat_delivery d JOIN news n ON n.id = d.newsId
+      SELECT n.id AS id, n.url, n.title, n.publishedAt, d.chatId, COALESCE(c.title, c.username) AS chatTitle, d.state, d.attempts, d.retryAt, d.messageId, d.error
+      FROM chat_delivery d JOIN news n ON n.id = d.newsId JOIN chats c ON c.id = d.chatId
       ORDER BY id DESC LIMIT 100
     `,
       )
       .all();
+  }
+
+  queueForChat(
+    newsId: number,
+    chatId: string,
+  ): "queued" | "missing-news" | "invalid-chat" | "exists" {
+    return this.db
+      .transaction(() => {
+        const news = this.db
+          .query<{ id: number }, [number]>("SELECT id FROM news WHERE id = ?")
+          .get(newsId);
+        if (news === null) {
+          return "missing-news" as const;
+        }
+
+        const chat = this.db
+          .query<{ type: TelegramChatType; status: TelegramChatStatus; canSend: number }, [string]>(
+            "SELECT type, status, canSend FROM chats WHERE id = ?",
+          )
+          .get(chatId);
+        if (chat === null || !isPublicationTarget({ ...chat, canSend: chat.canSend === 1 })) {
+          return "invalid-chat" as const;
+        }
+
+        const result = this.db
+          .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId) VALUES (?, ?)")
+          .run(newsId, chatId);
+        return result.changes === 1 ? ("queued" as const) : ("exists" as const);
+      })
+      .immediate();
   }
 
   retryDeliveries(
@@ -269,13 +322,19 @@ export class Store {
       }));
   }
 
-  saveChat(chat: ChatInput): void {
+  markChatWritable(chatId: string): void {
+    this.db.query("UPDATE chats SET canSend = 1, status = 'active' WHERE id = ?").run(chatId);
+  }
+
+  saveChat(chat: ChatInput, hasMembershipUpdate = true): void {
     this.db
       .query(
         `INSERT INTO chats(id, type, title, username, status, canSend, memberCount, updatedAt)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET type = excluded.type, title = excluded.title,
-         username = excluded.username, status = excluded.status, canSend = excluded.canSend,
+         username = excluded.username,
+         status = CASE WHEN ? THEN excluded.status ELSE chats.status END,
+         canSend = CASE WHEN ? THEN excluded.canSend ELSE chats.canSend END,
          memberCount = excluded.memberCount, updatedAt = excluded.updatedAt`,
       )
       .run(
@@ -287,6 +346,8 @@ export class Store {
         Number(chat.canSend),
         chat.memberCount,
         new Date().toISOString(),
+        Number(hasMembershipUpdate),
+        Number(hasMembershipUpdate),
       );
     this.db
       .query("INSERT OR IGNORE INTO chat_subscriptions(chatId, enabled, filters) VALUES (?, 0, ?)")

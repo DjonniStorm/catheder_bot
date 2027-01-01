@@ -10,6 +10,7 @@ export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncerta
 
 export interface QueueJob extends Omit<News, "text"> {
   chatId: string | null;
+  chatTitle?: string | null;
   state: DeliveryState;
   attempts: number;
   retryAt: number;
@@ -59,6 +60,10 @@ export interface TelegramChat {
   enabled: boolean;
   filters: NewsFilters;
 }
+
+export const isPublicationTarget = (
+  chat: Pick<TelegramChat, "type" | "status" | "canSend">,
+): boolean => chat.type !== "private" && chat.status === "active" && chat.canSend;
 
 export interface TelegramUser {
   id: string;

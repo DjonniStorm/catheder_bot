@@ -13,6 +13,33 @@ const update = {
 };
 
 describe("Telegram chat use cases", () => {
+  test("queues an existing news item for a writable chat once without a subscription", () => {
+    const store = new Store(":memory:");
+    try {
+      const service = new TelegramUpdateService(store);
+      service.handle(update);
+      store.receive({
+        id: 1,
+        title: "Старая новость",
+        text: "Текст",
+        publishedAt: null,
+        url: "https://example.test/1",
+      });
+      expect(store.queueForChat(2, "-10")).toBe("missing-news");
+      expect(store.queueForChat(1, "-42")).toBe("invalid-chat");
+      expect(store.queueForChat(1, "-10")).toBe("queued");
+      expect(store.queueForChat(1, "-10")).toBe("exists");
+      expect(store.list().find((job) => job.chatId === "-10")).toMatchObject({
+        id: 1,
+        chatTitle: "Кафедра",
+        state: "pending",
+        attempts: 0,
+      });
+      expect(store.claim(Date.now())?.chatId).toBe("-10");
+    } finally {
+      store.close();
+    }
+  });
   test("requires confirmation to retry deliveries that might already be visible", () => {
     const store = new Store(":memory:");
     for (const id of [1, 2, 3]) {

@@ -29,12 +29,38 @@ export class TelegramBot {
     const message = record(update, "message") ?? record(callback, "message");
     const chat = record(message, "chat");
     const chatId = idValue(chat, "id");
-    if (token === "" || chatId === null || stringValue(chat, "type") !== "private") {
+    if (token === "" || chatId === null) {
       return true;
     }
 
-    await this.reply(token, chatId, callback, message);
+    const type = stringValue(chat, "type");
+    if (type === "private") {
+      await this.reply(token, chatId, callback, message);
+    } else if (type === "group" || type === "supergroup") {
+      await this.replyInGroup(token, chatId, record(update, "message"));
+    }
     return true;
+  }
+
+  private async replyInGroup(token: string, chatId: string, message: unknown): Promise<void> {
+    const command = stringValue(message, "text")?.match(/^\/(start|help)(?:@(\w+))?(?:\s|$)/iu);
+    if (!command) {
+      return;
+    }
+    const mention = command.at(2);
+    if (mention !== undefined) {
+      const bot = record(await this.request(token, "getMe", {}), "result");
+      if (stringValue(bot, "username")?.toLowerCase() !== mention.toLowerCase()) {
+        return;
+      }
+    }
+    const reply = await this.request(token, "sendMessage", {
+      chat_id: chatId,
+      text: "Я публикую новости кафедры. Админ может включить рассылку для этой группы в панели.",
+    });
+    if (record(reply, "result") !== null) {
+      this.store.markChatWritable(chatId);
+    }
   }
 
   private async reply(
@@ -69,11 +95,14 @@ export class TelegramBot {
         buttons: [{ text: "Открыть меню", callback_data: "start" }],
       }));
 
-    await this.request(token, "sendMessage", {
+    const sent = await this.request(token, "sendMessage", {
       chat_id: chatId,
       text: reply.text,
       reply_markup: { inline_keyboard: reply.buttons.map((button) => [button]) },
     });
+    if (record(sent, "result") !== null) {
+      this.store.markChatWritable(chatId);
+    }
   }
 
   private async menu(token: string): Promise<{ text: string; buttons: Button[] }> {

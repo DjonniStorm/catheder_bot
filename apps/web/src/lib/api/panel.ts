@@ -57,9 +57,33 @@ export class PanelApi {
       unwrapPanelResult(await this.client.api.queue.retry.post(body, { fetch: { signal } })),
     );
   }
+  sendToChat(newsId: number, chatId: string): Task<{ queued: boolean }> {
+    return panelRequests.run(
+      { key: "queue-send-to-chat", policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await this.client.api.queue.send.post({ newsId, chatId }, { fetch: { signal } }),
+        ),
+    );
+  }
   poll(): Task<PollState> {
     return this.read("poll", async (signal) =>
       unwrapPanelResult(await this.client.api.poll.get({ fetch: { signal } })),
+    );
+  }
+  pollInterval(): Task<{ intervalMinutes: number | null }> {
+    return this.read("poll-interval", async (signal) =>
+      unwrapPanelResult(await this.client.api.poll.interval.get({ fetch: { signal } })),
+    );
+  }
+
+  savePollInterval(intervalMinutes: number): Task<{ intervalMinutes: number }> {
+    return panelRequests.run(
+      { key: "save-poll-interval", policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await this.client.api.poll.interval.put({ intervalMinutes }, { fetch: { signal } }),
+        ),
     );
   }
   settings(): Task<TelegramSettings> {

@@ -1,0 +1,53 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: api
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      API_DB: /data/api.sqlite3
+      POLLER_CONTROL_URL: http://poller:8002/check
+      TELEGRAM_POLLING: "${TELEGRAM_POLLING:-1}"
+      WEBHOOK_SECRET: "${WEBHOOK_SECRET:?Set WEBHOOK_SECRET in infra/.env}"
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8000"
+    volumes:
+      - api-data:/data
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:8000/health', { signal: AbortSignal.timeout(2000) }); process.exit(r.ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  poller:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      target: poller
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8000
+      POLLER_HOST: 0.0.0.0
+      POLLER_PORT: "8002"
+      POLLER_CURSOR_FILE: /data/poller-cursor.txt
+      NEWS_SOURCE_URL: "${NEWS_SOURCE_URL:-https://is.ulstu.ru/news}"
+      NEWS_ITEM_SELECTOR: "${NEWS_ITEM_SELECTOR:-article}"
+      POLLER_INTERVAL_MS: "${POLLER_INTERVAL_MS:-300000}"
+      WEBHOOK_SECRET: "${WEBHOOK_SECRET:?Set WEBHOOK_SECRET in infra/.env}"
+    volumes:
+      - poller-data:/data
+    healthcheck:
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:8002/health', { signal: AbortSignal.timeout(2000) }); process.exit(r.ok ? 0 : 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  api-data:
+  poller-data:

@@ -16,7 +16,7 @@ const restrictedImports = (apps) => ({
 });
 
 export default defineConfig(
-  globalIgnores(["**/dist/", ".bun-cache/"]),
+  globalIgnores(["**/dist/", ".bun-cache/", ".agents/skills/shadcn-svelte/"]),
   js.configs.recommended,
   {
     linterOptions: {

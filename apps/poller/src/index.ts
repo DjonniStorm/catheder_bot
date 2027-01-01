@@ -93,12 +93,15 @@ export class Poller {
   private running = false;
   private cursor = "";
   private nextDelayMs: number;
+  private intervalMs: number;
+  private blockedUntil = 0;
 
   constructor(
     private readonly config: PollerConfig,
     private readonly source: NewsSource,
   ) {
     this.nextDelayMs = config.intervalMs;
+    this.intervalMs = config.intervalMs;
   }
 
   async start(): Promise<void> {
@@ -115,12 +118,19 @@ export class Poller {
   }
 
   async check(): Promise<boolean> {
-    if (this.running || this.config.sourceUrl === "" || this.config.secret.length < 16) {
+    if (
+      this.running ||
+      Date.now() < this.blockedUntil ||
+      this.config.sourceUrl === "" ||
+      this.config.secret.length < 16
+    ) {
       return false;
     }
     this.running = true;
     const checkedAt = new Date().toISOString();
     try {
+      await this.refreshInterval();
+      this.nextDelayMs = this.intervalMs;
       const news: News[] = await this.source.fetch();
       for (const item of news) {
         const itemUrl = Reflect.get(item, "url");
@@ -133,11 +143,10 @@ export class Poller {
         this.cursor = itemUrl;
         await Bun.write(this.config.cursorFile, this.cursor);
       }
-      this.nextDelayMs = this.config.intervalMs;
       await this.sendPollStatus({ checkedAt, ok: true, error: null }, this.nextDelayMs);
       return true;
     } catch (error) {
-      this.nextDelayMs = error instanceof RetryAfterError ? error.delayMs : this.config.intervalMs;
+      this.scheduleAfterFailure(error);
       await this.sendPollStatus(
         {
           checkedAt,
@@ -149,6 +158,36 @@ export class Poller {
       return false;
     } finally {
       this.running = false;
+    }
+  }
+
+  private scheduleAfterFailure(error: unknown): void {
+    if (error instanceof RetryAfterError) {
+      this.blockedUntil = Date.now() + error.delayMs;
+    }
+    this.nextDelayMs = Math.max(this.intervalMs, this.blockedUntil - Date.now());
+  }
+
+  private async refreshInterval(): Promise<void> {
+    try {
+      const response = await fetch(`${this.config.apiUrl}/api/poll/interval`, {
+        redirect: "error",
+        signal: AbortSignal.timeout(3000),
+      });
+      const data: unknown = response.ok ? await response.json() : null;
+      if (typeof data === "object" && data !== null && "intervalMinutes" in data) {
+        const { intervalMinutes } = data;
+        if (
+          typeof intervalMinutes === "number" &&
+          Number.isInteger(intervalMinutes) &&
+          intervalMinutes >= 1 &&
+          intervalMinutes <= 1440
+        ) {
+          this.intervalMs = intervalMinutes * 60_000;
+        }
+      }
+    } catch {
+      return;
     }
   }
 
@@ -194,7 +233,7 @@ const config = configFromEnv();
 if (import.meta.main) {
   const poller = new Poller(config, new NewsSource(config));
   Bun.serve({
-    hostname: "127.0.0.1",
+    hostname: process.env.POLLER_HOST ?? "127.0.0.1",
     port: Number(process.env.POLLER_PORT ?? "8002"),
     async fetch(request) {
       const url = new URL(request.url);
@@ -210,6 +249,8 @@ if (import.meta.main) {
       return new Response("Not found", { status: 404 });
     },
   });
-  console.log(`Poller слушает 127.0.0.1:${process.env.POLLER_PORT ?? "8002"}`);
+  console.log(
+    `Poller слушает ${process.env.POLLER_HOST ?? "127.0.0.1"}:${process.env.POLLER_PORT ?? "8002"}`,
+  );
   await poller.start();
 }

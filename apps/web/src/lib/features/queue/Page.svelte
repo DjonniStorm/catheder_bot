@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleQuestionMark } from "@lucide/svelte";
+  import { CircleQuestionMark, Ellipsis } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -8,11 +8,15 @@
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import PageHeading from "$lib/components/layout/PageHeading.svelte";
+  import Tooltip from "$lib/components/ui/Tooltip.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { formatPollTime } from "$lib/poll-time";
 
   import { Resource } from "../resource.svelte";
+  import SendToChat from "./SendToChat.svelte";
 
   const queue = new Resource<QueueJob[]>();
   const poll = new Resource<PollState>();
@@ -23,6 +27,7 @@
   let retrying = $state(false);
   let confirmation = $state<{ targets: { id: number; chatId: string | null }[] } | null>(null);
   let retryDialog = $state<HTMLDialogElement>();
+  let sendNews = $state<QueueJob | null>(null);
 
   const jobKey = (job: Pick<QueueJob, "id" | "chatId">) => JSON.stringify([job.id, job.chatId]);
   const canRetry = (job: QueueJob) => job.state !== "sending";
@@ -145,6 +150,9 @@
         Повторить все ошибки
       </Button>
     </div>
+    {#if message}<p class="action-message queue-action-message px-6" role="status">
+        {message}
+      </p>{/if}
     {#if queue.error && queue.data !== null}
       <p class="stale-note" role="status">
         Не удалось обновить очередь. Показаны последние загруженные данные.
@@ -207,7 +215,7 @@
                 <td class="news-title" data-label="Новость">
                   <a href={job.url} target="_blank" rel="noreferrer">{job.title}</a>
                 </td>
-                <td data-label="Получатель">{job.chatId ?? "Основной канал"}</td>
+                <td data-label="Получатель">{job.chatTitle ?? job.chatId ?? "Основной канал"}</td>
                 <td data-label="Статус">
                   <Badge variant={job.state === "failed" ? "destructive" : "secondary"}>
                     {statuses[job.state]}
@@ -218,16 +226,37 @@
                   {job.retryAt > 0 ? new Date(job.retryAt).toLocaleString("ru-RU") : "—"}
                 </td>
                 <td class="queue-row-action">
-                  {#if canRetry(job)}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={retrying}
-                      onclick={() => requestRetry([job])}
-                    >
-                      Повторить
-                    </Button>
-                  {/if}
+                  <DropdownMenu.Root>
+                    <DropdownMenu.Trigger>
+                      {#snippet child({ props })}
+                        <Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Действия для новости «${job.title}»`}
+                        >
+                          <Ellipsis data-icon="inline-start" />
+                        </Button>
+                      {/snippet}
+                    </DropdownMenu.Trigger>
+                    <DropdownMenu.Content align="end" class="min-w-44">
+                      <DropdownMenu.Group>
+                        <DropdownMenu.Item
+                          onSelect={() => {
+                            sendNews = job;
+                          }}
+                        >
+                          Отправить в чат…
+                        </DropdownMenu.Item>
+                        <DropdownMenu.Item
+                          disabled={retrying || !canRetry(job)}
+                          onSelect={() => requestRetry([job])}
+                        >
+                          Повторить
+                        </DropdownMenu.Item>
+                      </DropdownMenu.Group>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Root>
                 </td>
               </tr>
             {/each}
@@ -237,6 +266,19 @@
     </div>
   </Card.Content>
 </Card.Root>
+
+{#if sendNews !== null}
+  <SendToChat
+    news={sendNews}
+    onClose={() => {
+      sendNews = null;
+    }}
+    onQueued={(chatName) => {
+      message = `Поставлено в очередь для чата «${chatName}».`;
+      void queue.load(() => panelApi.queue());
+    }}
+  />
+{/if}
 
 <dialog
   bind:this={retryDialog}
@@ -269,29 +311,33 @@
 <footer class="queue-footer">
   <span>
     Последний успех · {poll.data?.lastSuccessAt
-      ? new Date(poll.data.lastSuccessAt).toLocaleString("ru-RU")
+      ? formatPollTime(poll.data.lastSuccessAt)
       : "ещё не было"}
   </span>
   <span>
     Следующая проверка · {poll.data?.latest
-      ? new Date(poll.data.latest.nextCheckAt).toLocaleString("ru-RU")
+      ? formatPollTime(poll.data.latest.nextCheckAt)
       : "нет данных"}
   </span>
   <span>API · {poll.error ? "ошибка" : poll.loading ? "загрузка" : "доступен"}</span>
 </footer>
 
-{#if message}<p class="action-message queue-action-message" role="status">{message}</p>{/if}
 <div class="queue-help-wrap">
-  <Button
-    variant="ghost"
-    class="queue-help-trigger"
-    aria-expanded={helpOpen}
-    onclick={() => {
-      helpOpen = !helpOpen;
-    }}
-  >
-    <CircleQuestionMark size={16} />Как это работает
-  </Button>
+  <Tooltip text="Как работает очередь публикаций">
+    {#snippet children(tooltipId)}
+      <Button
+        variant="ghost"
+        class="queue-help-trigger"
+        aria-describedby={tooltipId}
+        aria-expanded={helpOpen}
+        onclick={() => {
+          helpOpen = !helpOpen;
+        }}
+      >
+        <CircleQuestionMark size={16} />Как это работает
+      </Button>
+    {/snippet}
+  </Tooltip>
   {#if helpOpen}
     <p class="queue-help" role="status">
       Проверка сайта ищет новые новости. Статус доставки смотри в очереди.

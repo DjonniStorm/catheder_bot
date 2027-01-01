@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { Store } from "../src/store";
 import { TelegramBot } from "../src/telegram/bot";
 
-test("handles private commands and callbacks without responding to group chats or duplicate updates", async () => {
+test("handles private commands and explicit group commands without responding to ordinary chat or duplicates", async () => {
   const store = new Store(":memory:");
   try {
     store.saveSettings({ token: "test", chatId: "", enabled: false });
@@ -27,8 +27,14 @@ test("handles private commands and callbacks without responding to group chats o
     await bot.handle({ update_id: 4, message: { ...message, text: "/unknown" } });
     expect(calls.at(-1)).toContain("Такой команды нет");
     const count = calls.length;
-    await bot.handle({ update_id: 5, message: { ...message, chat: { id: -10, type: "group" } } });
+    const group = { ...message, chat: { id: -10, type: "group" } };
+    await bot.handle({ update_id: 5, message: { ...group, text: "Привет" } });
     expect(calls).toHaveLength(count);
+    await bot.handle({ update_id: 6, message: { ...group, text: "/help@test_bot" } });
+    expect(calls.at(-1)).toContain("Админ может включить рассылку");
+    await bot.handle({ update_id: 7, message: { ...group, text: "/help@another_bot" } });
+    expect(calls.at(-1)).toBe("getMe {}");
+    expect(store.listChats().find((chat) => chat.id === "-10")?.canSend).toBe(true);
   } finally {
     store.close();
   }

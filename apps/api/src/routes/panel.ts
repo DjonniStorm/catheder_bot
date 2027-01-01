@@ -1,4 +1,5 @@
 import { Elysia, t } from "elysia";
+import { match } from "ts-pattern";
 
 import type { TelegramSettings } from "@catheder/shared";
 
@@ -44,6 +45,28 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
     .get("/health", () => ({ status: "ok" as const }))
     .get("/queue", () => ({ jobs: store.list() }))
     .post(
+      "/queue/send",
+      ({ body, request, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        return match(store.queueForChat(body.newsId, body.chatId))
+          .with("queued", () => status(201, { queued: true }))
+          .with("missing-news", () => status(404, { error: "Новость не найдена" }))
+          .with("invalid-chat", () => status(422, { error: "Чат недоступен для отправки" }))
+          .with("exists", () =>
+            status(409, { error: "Для этой новости уже есть строка выбранного чата" }),
+          )
+          .exhaustive();
+      },
+      {
+        body: t.Object({
+          newsId: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+          chatId: t.String({ minLength: 1, maxLength: 100 }),
+        }),
+      },
+    )
+    .post(
       "/queue/retry",
       ({ body, request, status }) => {
         if (!hasPanelHeader(request)) {
@@ -78,6 +101,18 @@ const createPanel = ({ store, send, requestPoll }: PanelOptions) =>
     .get("/users", () => ({ users: store.listUsers() }))
     .get("/telegram/events", () => ({ events: store.listTelegramEvents() }))
     .get("/poll", () => store.getPollStatus())
+    .get("/poll/interval", () => ({ intervalMinutes: store.getPollInterval() }))
+    .put(
+      "/poll/interval",
+      ({ body, request, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        store.savePollInterval(body.intervalMinutes);
+        return body;
+      },
+      { body: t.Object({ intervalMinutes: t.Integer({ minimum: 1, maximum: 1440 }) }) },
+    )
     .get("/settings", () => publicSettings(store.getSettings()))
     .put(
       "/settings",

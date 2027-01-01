@@ -10,6 +10,7 @@
     Users,
   } from "@lucide/svelte";
 
+  import Tooltip from "$lib/components/ui/Tooltip.svelte";
   import { Button } from "$lib/components/ui/button";
   import { type Page, pages } from "$lib/navigation";
 
@@ -43,6 +44,12 @@
     {/each}
   </nav>
   <div class="sidebar-footer">
-    <Button variant="ghost" onclick={onHelp}><CircleHelp size={17} />Как это работает?</Button>
+    <Tooltip text="Инструкция по подключению бота">
+      {#snippet children(tooltipId)}
+        <Button variant="ghost" aria-describedby={tooltipId} onclick={onHelp}>
+          <CircleHelp size={17} />Как это работает?
+        </Button>
+      {/snippet}
+    </Tooltip>
   </div>
 </aside>

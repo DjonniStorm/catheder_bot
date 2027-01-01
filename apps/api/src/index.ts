@@ -21,7 +21,7 @@ const app = createApp({
   send: sendMessage,
   requestPoll: () => runtime.requestPoll(),
 }).listen({
-  hostname: "127.0.0.1",
+  hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? "8000"),
   maxRequestBodySize: 1_000_000,
 });
