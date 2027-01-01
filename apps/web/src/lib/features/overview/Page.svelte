@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { CircleHelp, Settings } from "@lucide/svelte";
+  import { Settings } from "@lucide/svelte";
   import { onMount } from "svelte";
+  import { z } from "zod";
 
   import type { PollState, QueueJob, TelegramSettings } from "@catheder/shared";
 
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
+  import HelpButton from "$lib/components/ui/HelpButton.svelte";
   import Tooltip from "$lib/components/ui/Tooltip.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
@@ -19,6 +21,7 @@
   const poll = new Resource<PollState>();
   const interval = new Resource<{ intervalMinutes: number | null }>();
   const settings = new Resource<TelegramSettings>();
+  const intervalSchema = z.int().min(1).max(1440);
   let checking = $state(false);
   let checkMessage = $state("");
   let intervalDraft = $state<number | undefined>();
@@ -53,11 +56,15 @@
 
   const saveInterval = async (event: SubmitEvent): Promise<void> => {
     event.preventDefault();
-    const minutes = intervalDraft ?? interval.data?.intervalMinutes ?? 5;
+    const intervalResult = intervalSchema.safeParse(intervalDraft);
+    if (!intervalResult.success) {
+      intervalMessage = "Укажи целое число от 1 до 1440 минут.";
+      return;
+    }
     savingInterval = true;
     intervalMessage = "";
     try {
-      await panelApi.savePollInterval(minutes).promise;
+      await panelApi.savePollInterval(intervalResult.data).promise;
       checkMessage = "Интервал сохранён. Применится после ближайшей проверки.";
       intervalDialog?.close();
       await interval.load(() => panelApi.pollInterval());
@@ -96,7 +103,7 @@
 <section class="poll-panel">
   <div class="poll-copy">
     <div class="flex items-center gap-2">
-      <h1>Опрос сайта</h1>
+      <h2>Опрос сайта</h2>
       <Tooltip text="Настройки опроса">
         {#snippet children(tooltipId)}
           <Button
@@ -178,20 +185,7 @@
 
 <div class="queue-heading">
   <h2><a href="#queue">Очередь публикаций</a></h2>
-  <Tooltip text="Как повторить отправку">
-    {#snippet children(tooltipId)}
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Как повторить отправку"
-        aria-describedby={tooltipId}
-        aria-haspopup="dialog"
-        onclick={() => retryHelp?.showModal()}
-      >
-        <CircleHelp size={18} />
-      </Button>
-    {/snippet}
-  </Tooltip>
+  <HelpButton label="Как повторить отправку" onclick={() => retryHelp?.showModal()} />
 </div>
 <dialog bind:this={retryHelp} class="queue-confirm" aria-labelledby="overview-retry-help">
   <h2 id="overview-retry-help">Как повторить отправку</h2>
@@ -266,7 +260,5 @@
   <a href="#chats">Telegram-чаты</a><a href="#users">Пользователи</a><a href="#events">
     События Telegram
   </a>
-  <span class="help-hint">
-    <CircleHelp size={15} /> Проверка ищет новые новости. Статус доставки смотри в очереди.
-  </span>
+  <span class="help-hint"> Проверка ищет новые новости. Статус доставки смотри в очереди. </span>
 </div>

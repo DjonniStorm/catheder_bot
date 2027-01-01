@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleQuestionMark, Ellipsis } from "@lucide/svelte";
+  import { Ellipsis } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
@@ -8,20 +8,25 @@
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import PageHeading from "$lib/components/layout/PageHeading.svelte";
-  import Tooltip from "$lib/components/ui/Tooltip.svelte";
+  import HelpButton from "$lib/components/ui/HelpButton.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import { Input } from "$lib/components/ui/input";
   import { formatPollTime } from "$lib/poll-time";
 
   import { Resource } from "../resource.svelte";
   import SendToChat from "./SendToChat.svelte";
+  import { type QueueFilters, QueueTable, queueRecipient } from "./queue-table";
 
   const queue = new Resource<QueueJob[]>();
   const poll = new Resource<PollState>();
+  const queueTable = new QueueTable();
+  let filters = $state<QueueFilters>({ title: "", recipient: "", status: "" });
+  let page = $state(0);
   let checking = $state(false);
-  let helpOpen = $state(false);
+  let queueHelp = $state<HTMLDialogElement>();
   let message = $state("");
   let selected = $state(new SvelteSet<string>());
   let retrying = $state(false);
@@ -32,6 +37,11 @@
   const jobKey = (job: Pick<QueueJob, "id" | "chatId">) => JSON.stringify([job.id, job.chatId]);
   const canRetry = (job: QueueJob) => job.state !== "sending";
   const retryable = $derived((queue.data ?? []).filter(canRetry));
+  const view = $derived(queueTable.view(queue.data ?? [], filters, page));
+  const pageRetryable = $derived(view.jobs.filter(canRetry));
+  const pageSelected = $derived(
+    pageRetryable.length > 0 && pageRetryable.every((job) => selected.has(jobKey(job))),
+  );
   const selectedJobs = $derived(retryable.filter((job) => selected.has(jobKey(job))));
   const hasFailed = $derived(retryable.some((job) => job.state === "failed"));
 
@@ -47,10 +57,25 @@
   };
 
   const toggleAll = () => {
-    selected =
-      selectedJobs.length === retryable.length
-        ? new SvelteSet()
-        : new SvelteSet(retryable.map(jobKey));
+    const next = new SvelteSet(selected);
+    for (const job of pageRetryable) {
+      if (pageSelected) {
+        next.delete(jobKey(job));
+      } else {
+        next.add(jobKey(job));
+      }
+    }
+    selected = next;
+  };
+
+  const resetSelection = () => {
+    page = 0;
+    selected = new SvelteSet();
+  };
+
+  const clearFilters = () => {
+    filters = { title: "", recipient: "", status: "" };
+    resetSelection();
   };
 
   const runRetry = async (
@@ -125,6 +150,9 @@
   title="Очередь публикаций"
   description="Следите за доставкой новостей и проверяйте источник вручную."
 >
+  {#snippet help()}
+    <HelpButton label="Как работает очередь" onclick={() => queueHelp?.showModal()} />
+  {/snippet}
   {#snippet actions()}
     <Button class="h-11" disabled={checking} onclick={checkSite}>
       {checking ? "Проверяю сайт…" : "Проверить сайт"}
@@ -134,6 +162,48 @@
 
 <Card.Root class="queue-surface queue-page-surface">
   <Card.Content>
+    <div class="queue-actions" role="group" aria-label="Фильтры очереди">
+      <label class="flex min-w-48 flex-col gap-1 text-sm">
+        Новость
+        <Input
+          type="search"
+          placeholder="Поиск по названию"
+          bind:value={filters.title}
+          oninput={resetSelection}
+        />
+      </label>
+      <label class="flex min-w-44 flex-col gap-1 text-sm">
+        Получатель
+        <Input
+          type="search"
+          placeholder="Название чата"
+          bind:value={filters.recipient}
+          oninput={resetSelection}
+        />
+      </label>
+      <label class="flex min-w-40 flex-col gap-1 text-sm">
+        Статус
+        <select
+          class="h-8 rounded-lg border bg-background px-2 text-sm"
+          bind:value={filters.status}
+          onchange={resetSelection}
+        >
+          <option value="">Все статусы</option>
+          {#each Object.entries(statuses) as [value, label] (value)}
+            <option {value}>{label}</option>
+          {/each}
+        </select>
+      </label>
+      <Button
+        variant="ghost"
+        size="sm"
+        class="self-end"
+        disabled={!filters.title && !filters.recipient && !filters.status}
+        onclick={clearFilters}
+      >
+        Сбросить фильтры
+      </Button>
+    </div>
     <div class="queue-actions">
       <Button
         variant="outline"
@@ -165,9 +235,9 @@
             <th class="queue-select">
               <input
                 type="checkbox"
-                aria-label="Выбрать все доступные для повтора"
-                checked={retryable.length > 0 && selectedJobs.length === retryable.length}
-                disabled={retryable.length === 0 || retrying}
+                aria-label="Выбрать доступные для повтора на этой странице"
+                checked={pageSelected}
+                disabled={pageRetryable.length === 0 || retrying}
                 onchange={toggleAll}
               />
             </th>
@@ -198,8 +268,19 @@
                 </div>
               </td>
             </tr>
+          {:else if view.count === 0}
+            <tr>
+              <td class="queue-empty-cell" colspan="7">
+                <div class="queue-empty">
+                  <strong>По этим фильтрам ничего не найдено</strong>
+                  <Button size="sm" variant="outline" onclick={clearFilters}>
+                    Сбросить фильтры
+                  </Button>
+                </div>
+              </td>
+            </tr>
           {:else}
-            {#each queue.data as job (job.id + ":" + (job.chatId ?? "default"))}
+            {#each view.jobs as job (jobKey(job))}
               <tr>
                 <td class="queue-select">
                   {#if canRetry(job)}
@@ -215,7 +296,7 @@
                 <td class="news-title" data-label="Новость">
                   <a href={job.url} target="_blank" rel="noreferrer">{job.title}</a>
                 </td>
-                <td data-label="Получатель">{job.chatTitle ?? job.chatId ?? "Основной канал"}</td>
+                <td data-label="Получатель">{queueRecipient(job)}</td>
                 <td data-label="Статус">
                   <Badge variant={job.state === "failed" ? "destructive" : "secondary"}>
                     {statuses[job.state]}
@@ -264,6 +345,36 @@
         </tbody>
       </table>
     </div>
+    {#if view.count > 0}
+      <nav class="queue-actions justify-between" aria-label="Страницы очереди">
+        <span class="text-sm text-muted-foreground">
+          Записи {view.first}–{view.last} из {view.count}
+        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={view.page === 0}
+            onclick={() => {
+              page = view.page - 1;
+            }}
+          >
+            Назад
+          </Button>
+          <span class="text-sm">{view.page + 1} из {view.pageCount}</span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={view.page + 1 >= view.pageCount}
+            onclick={() => {
+              page = view.page + 1;
+            }}
+          >
+            Далее
+          </Button>
+        </div>
+      </nav>
+    {/if}
   </Card.Content>
 </Card.Root>
 
@@ -322,25 +433,14 @@
   <span>API · {poll.error ? "ошибка" : poll.loading ? "загрузка" : "доступен"}</span>
 </footer>
 
-<div class="queue-help-wrap">
-  <Tooltip text="Как работает очередь публикаций">
-    {#snippet children(tooltipId)}
-      <Button
-        variant="ghost"
-        class="queue-help-trigger"
-        aria-describedby={tooltipId}
-        aria-expanded={helpOpen}
-        onclick={() => {
-          helpOpen = !helpOpen;
-        }}
-      >
-        <CircleQuestionMark size={16} />Как это работает
-      </Button>
-    {/snippet}
-  </Tooltip>
-  {#if helpOpen}
-    <p class="queue-help" role="status">
-      Проверка сайта ищет новые новости. Статус доставки смотри в очереди.
-    </p>
-  {/if}
-</div>
+<dialog bind:this={queueHelp} class="queue-confirm" aria-labelledby="queue-help-title">
+  <h2 id="queue-help-title">Как работает очередь</h2>
+  <ul class="flex list-disc flex-col gap-2 pl-5 text-sm">
+    <li>«Проверить сайт» ищет новые новости.</li>
+    <li>В меню строки «Отправить в чат…» добавляет новость в очередь выбранного чата.</li>
+    <li>«Повторить» ставит отправку в очередь для прежнего получателя.</li>
+  </ul>
+  <div class="queue-actions">
+    <Button type="button" onclick={() => queueHelp?.close()}>Понятно</Button>
+  </div>
+</dialog>

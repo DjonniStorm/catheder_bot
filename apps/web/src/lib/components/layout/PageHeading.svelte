@@ -3,8 +3,12 @@
 
   import * as Breadcrumb from "$lib/components/ui/breadcrumb";
 
-  let { title, description, actions }: { title: string; description: string; actions?: Snippet } =
-    $props();
+  let {
+    title,
+    description,
+    actions,
+    help,
+  }: { title: string; description: string; actions?: Snippet; help?: Snippet } = $props();
 </script>
 
 <div class="page-heading">
@@ -18,7 +22,10 @@
         <Breadcrumb.Item><Breadcrumb.Page>{title}</Breadcrumb.Page></Breadcrumb.Item>
       </Breadcrumb.List>
     </Breadcrumb.Root>
-    <p>{description}</p>
+    <div class="flex items-center gap-2">
+      <p>{description}</p>
+      {@render help?.()}
+    </div>
   </div>
   {#if actions}<div class="heading-actions">{@render actions()}</div>{/if}
 </div>

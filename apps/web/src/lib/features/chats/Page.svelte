@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { CircleQuestionMark } from "@lucide/svelte";
   import { onMount } from "svelte";
 
   import type { NewsFilters, TelegramChat } from "@catheder/shared";
@@ -7,7 +6,7 @@
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import PageHeading from "$lib/components/layout/PageHeading.svelte";
-  import Tooltip from "$lib/components/ui/Tooltip.svelte";
+  import HelpButton from "$lib/components/ui/HelpButton.svelte";
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
@@ -18,11 +17,11 @@
 
   const chats = new Resource<TelegramChat[]>();
   let selected = $state<TelegramChat | null>(null);
-  let help = $state(false);
+  let helpOpen = $state(false);
   let helpDialog = $state<HTMLDialogElement>();
 
   $effect(() => {
-    if (help && helpDialog) {
+    if (helpOpen && helpDialog) {
       helpDialog.showModal();
     }
   });
@@ -48,11 +47,19 @@
   title="Telegram-чаты"
   description="Группы и каналы, в которых Telegram сообщил об изменении статуса бота."
 >
+  {#snippet help()}
+    <HelpButton
+      label="Как подключить чат"
+      onclick={() => {
+        helpOpen = true;
+      }}
+    />
+  {/snippet}
   {#snippet actions()}
     <Button
       class="h-11 chat-add-button"
       onclick={() => {
-        help = true;
+        helpOpen = true;
       }}
     >
       Добавить бота в чат
@@ -134,21 +141,6 @@
   </Card.Content>
 </Card.Root>
 
-<Tooltip text="Как подключить бота к группе или каналу">
-  {#snippet children(tooltipId)}
-    <Button
-      variant="ghost"
-      class="help-trigger"
-      aria-describedby={tooltipId}
-      onclick={() => {
-        help = true;
-      }}
-    >
-      <CircleQuestionMark size={16} />Как подключить чат?
-    </Button>
-  {/snippet}
-</Tooltip>
-
 {#if selected}
   <Subscription
     chat={selected}
@@ -159,12 +151,12 @@
   />
 {/if}
 
-{#if help}
+{#if helpOpen}
   <dialog
     class="help-dialog"
     bind:this={helpDialog}
     onclose={() => {
-      help = false;
+      helpOpen = false;
     }}
   >
     <h2>Подключение чата</h2>

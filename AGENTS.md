@@ -7,6 +7,8 @@
 
 ## Архитектура
 
+Согласованные требования к core смотри в [docs/architecture/core-requirements.md](docs/architecture/core-requirements.md). Добавляй туда решения после согласования.
+
 - `apps/web` содержит панель на Svelte, Vite и shadcn-svelte. Панель работает с `apps/api`.
 - `apps/poller` планируется как отдельный сервис. Он проверяет сайт кафедры через `fetch` сразу при запуске и затем с паузой в пять минут. При HTTP 429 учитывает `Retry-After`, если сайт его прислал.
 - Poller передаёт новые записи в `apps/api` через `POST /webhooks/news` с общим секретом. Он продвигает курсор после подтверждения API.

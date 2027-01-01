@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     Bot,
-    CircleHelp,
     ClipboardList,
     LayoutDashboard,
     MessageSquare,
@@ -10,8 +9,7 @@
     Users,
   } from "@lucide/svelte";
 
-  import Tooltip from "$lib/components/ui/Tooltip.svelte";
-  import { Button } from "$lib/components/ui/button";
+  import HelpButton from "$lib/components/ui/HelpButton.svelte";
   import { type Page, pages } from "$lib/navigation";
 
   let { page, onHelp }: { page: Page; onHelp: () => void } = $props();
@@ -44,12 +42,6 @@
     {/each}
   </nav>
   <div class="sidebar-footer">
-    <Tooltip text="Инструкция по подключению бота">
-      {#snippet children(tooltipId)}
-        <Button variant="ghost" aria-describedby={tooltipId} onclick={onHelp}>
-          <CircleHelp size={17} />Как это работает?
-        </Button>
-      {/snippet}
-    </Tooltip>
+    <HelpButton label="Как подключить чат" onclick={onHelp} />
   </div>
 </aside>
