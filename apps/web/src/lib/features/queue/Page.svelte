@@ -20,9 +20,11 @@
   import {
     type QueueFilters,
     QueueTable,
+    canRetryDelivery,
     deliveryLabels,
     groupPublications,
     isHistory,
+    publicationId,
   } from "./queue-table";
 
   interface Target {
@@ -51,7 +53,8 @@
   const view = $derived(queueTable.view(publications, filters, page));
   const selectedJobs = $derived(
     snapshot.filter(
-      (job) => selected.has(job.id) && isHistory(job) === history && job.state !== "sending",
+      (job) =>
+        selected.has(publicationId(job)) && isHistory(job) === history && canRetryDelivery(job),
     ),
   );
   const load = () => queue.load(() => panelApi.queue());
@@ -147,6 +150,9 @@
 </script>
 
 <PageHeading title="Очередь публикаций" description="Статус доставки по публикациям и чатам.">
+  {#snippet actions()}
+    <Button href="#announcement">Новое объявление</Button>
+  {/snippet}
   {#snippet help()}
     <HelpButton
       label="Как работает очередь"

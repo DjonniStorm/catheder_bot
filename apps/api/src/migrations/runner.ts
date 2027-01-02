@@ -102,6 +102,21 @@ const migrations: Migration[] = [
       END;
     `,
   },
+  {
+    version: 6,
+    name: "announcements-and-attachments",
+    sql: `
+      CREATE TABLE announcements (id INTEGER PRIMARY KEY, requestId TEXT NOT NULL UNIQUE);
+      CREATE TABLE announcement_parts (
+        jobId INTEGER PRIMARY KEY REFERENCES news(id), announcementId INTEGER NOT NULL REFERENCES announcements(id),
+        position INTEGER NOT NULL, kind TEXT NOT NULL, fileCount INTEGER NOT NULL, UNIQUE(announcementId, position)
+      );
+      CREATE TABLE announcement_files (
+        jobId INTEGER NOT NULL REFERENCES announcement_parts(jobId), position INTEGER NOT NULL,
+        name TEXT NOT NULL, mime TEXT NOT NULL, contents BLOB NOT NULL, PRIMARY KEY(jobId, position)
+      );
+    `,
+  },
 ];
 
 export class MigrationRunner {

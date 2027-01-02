@@ -24,6 +24,35 @@ export const deliveryLabels: Record<QueueJob["state"], string> = {
 export const isHistory = ({ state }: QueueJob): boolean =>
   state === "sent" || state === "cancelled";
 
+export const publicationId = (job: QueueJob): number => job.announcement?.id ?? job.id;
+export const canRetryDelivery = (job: QueueJob): boolean =>
+  job.announcement === undefined || job.announcement === null
+    ? job.state !== "sending"
+    : job.state === "failed";
+
+export const groupChatJobs = (
+  jobs: QueueJob[],
+): { recipient: string; key: string | null; jobs: QueueJob[] }[] => {
+  const grouped = new Map<
+    string | null,
+    { recipient: string; key: string | null; jobs: QueueJob[] }
+  >();
+  for (const job of jobs) {
+    const chat = grouped.get(job.chatId);
+    if (chat === undefined) {
+      grouped.set(job.chatId, { recipient: queueRecipient(job), key: job.chatId, jobs: [job] });
+    } else {
+      chat.jobs.push(job);
+    }
+  }
+  return [...grouped.values()].map((chat) => ({
+    ...chat,
+    jobs: chat.jobs.sort(
+      (first, second) => (first.announcement?.position ?? 0) - (second.announcement?.position ?? 0),
+    ),
+  }));
+};
+
 export interface Publication {
   id: number;
   title: string;
@@ -33,9 +62,10 @@ export interface Publication {
 export const groupPublications = (jobs: QueueJob[]): Publication[] => {
   const grouped = new Map<number, Publication>();
   for (const job of jobs) {
-    const publication = grouped.get(job.id);
+    const id = publicationId(job);
+    const publication = grouped.get(id);
     if (publication === undefined) {
-      grouped.set(job.id, { id: job.id, title: job.title, jobs: [job] });
+      grouped.set(id, { id, title: job.title, jobs: [job] });
     } else {
       publication.jobs.push(job);
     }

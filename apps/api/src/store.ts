@@ -20,6 +20,7 @@ import type {
   TelegramUser,
 } from "@catheder/shared";
 
+import { Announcements } from "./announcements/store";
 import { defaultNewsFilters, newsFilterReason, parseNewsFilters } from "./filters";
 import { MigrationRunner } from "./migrations/runner";
 
@@ -52,6 +53,7 @@ export interface UserInput {
 
 export class Store {
   private readonly db: Database;
+  readonly announcements: Announcements;
   private globalBlocks: () => string[] = () => this.blockedChats(true);
   private sharedCatalog: ((filters: NewsFilters) => News | null) | null = null;
 
@@ -120,6 +122,7 @@ export class Store {
     );
   `);
     new MigrationRunner(this.db).apply();
+    this.announcements = new Announcements(this.db, () => this.listChats());
     this.indexLegacyCatalog();
   }
 
@@ -468,6 +471,7 @@ export class Store {
   }
 
   list(): QueueJob[] {
+    const announcements = this.announcements.allMetadata();
     return this.db
       .query<QueueJob, []>(
         `
@@ -479,7 +483,8 @@ export class Store {
       ORDER BY publishedAt DESC, id DESC
     `,
       )
-      .all();
+      .all()
+      .map((job) => ({ ...job, announcement: announcements.get(job.id) ?? null }));
   }
 
   queueCounts(): Omit<QueueSummary, "id" | "name"> {
@@ -507,9 +512,12 @@ export class Store {
           .run(id);
         const chats = this.db
           .query(
-            "UPDATE chat_delivery SET state = 'cancelled', retryAt = 0, error = NULL WHERE newsId = ? AND state = 'pending'",
+            `UPDATE chat_delivery SET state = 'cancelled', retryAt = 0, error = NULL
+            WHERE state = 'pending' AND (newsId = ? OR newsId IN (
+              SELECT jobId FROM announcement_parts WHERE announcementId = ?
+            ))`,
           )
-          .run(id);
+          .run(id, id);
         return defaults.changes + chats.changes;
       })
       .immediate();
@@ -559,10 +567,12 @@ export class Store {
         [string]
       >(
         `
-      SELECT u.jobId AS id, NULLIF(u.chatId, '') AS chatId, u.attempt AS attempts, u.destination, n.title,
+      SELECT u.jobId AS id, NULLIF(u.chatId, '') AS chatId, u.attempt AS attempts, u.destination,
+        CASE WHEN p.position IS NULL THEN n.title ELSE n.title || ' · часть ' || p.position END AS title,
         COALESCE(c.title, c.username) AS chatTitle
       FROM uncertain_deliveries u JOIN news n ON n.id = u.jobId
       LEFT JOIN chats c ON c.id = u.destination
+      LEFT JOIN announcement_parts p ON p.jobId = u.jobId
       WHERE NOT EXISTS (SELECT 1 FROM delivery_alerts a WHERE a.jobId = u.jobId
         AND a.chatId = u.chatId AND a.attempt = u.attempt AND a.adminId = ?)
       ORDER BY u.rowid LIMIT 5
@@ -589,7 +599,7 @@ export class Store {
     return this.db
       .transaction(() => {
         const news = this.db
-          .query<{ id: number }, [number]>("SELECT id FROM news WHERE id = ?")
+          .query<{ id: number }, [number]>("SELECT id FROM news WHERE id = ? AND id > 0")
           .get(newsId);
         if (news === null) {
           return "missing-news" as const;
@@ -654,7 +664,8 @@ export class Store {
                 .run(id)
             : this.db
                 .query(
-                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL, messageId = NULL, automatic = 0, paused = 0 WHERE newsId = ? AND chatId = ? AND ${state}`,
+                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL, messageId = NULL, automatic = 0, paused = 0
+                    WHERE newsId = ? AND chatId = ? AND ${state} AND (newsId > 0 OR state = 'failed')`,
                 )
                 .run(id, chatId);
         count += result.changes;
@@ -887,9 +898,15 @@ export class Store {
           `SELECT n.*, d.state, d.attempts, d.retryAt, d.messageId, d.error, d.chatId
            FROM chat_delivery d JOIN news n ON n.id = d.newsId
            JOIN chats c ON c.id = d.chatId
+           LEFT JOIN announcement_parts p ON p.jobId = d.newsId
            WHERE d.state = 'pending' AND d.retryAt <= ? AND c.canSend = 1 AND c.status = 'active'
              AND d.chatId NOT IN (SELECT value FROM json_each(?))
-           ORDER BY d.newsId LIMIT 1`,
+             AND NOT EXISTS (
+               SELECT 1 FROM announcement_parts prior JOIN chat_delivery pending ON pending.newsId = prior.jobId
+               WHERE prior.announcementId = p.announcementId AND prior.position < p.position
+                 AND pending.chatId = d.chatId AND pending.state IN ('pending', 'sending')
+             )
+           ORDER BY n.publishedAt, CASE WHEN p.jobId IS NULL THEN d.newsId ELSE -d.newsId END LIMIT 1`,
         )
         .get(now, JSON.stringify(blocked));
       if (chatJob !== null) {

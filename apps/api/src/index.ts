@@ -1,3 +1,5 @@
+import { announcementLimits } from "@catheder/shared";
+
 import { createApp } from "./app";
 import { BotPolling } from "./bots/polling";
 import { BotRegistry } from "./bots/registry";
@@ -33,7 +35,7 @@ const app = createApp({
 }).listen({
   hostname: process.env.API_HOST ?? "127.0.0.1",
   port: Number(process.env.API_PORT ?? "8000"),
-  maxRequestBodySize: 1_000_000,
+  maxRequestBodySize: announcementLimits.total + 1_000_000,
 });
 store.recover();
 const polling = process.env.TELEGRAM_POLLING === "1" ? new BotPolling(bots) : null;

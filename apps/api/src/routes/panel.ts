@@ -3,6 +3,7 @@ import { match } from "ts-pattern";
 
 import type { NewsSourceSummary, TelegramSettings } from "@catheder/shared";
 
+import { announcementBody, prepareAnnouncement } from "../announcements/input";
 import { type BotRegistry, defaultBotId } from "../bots/registry";
 import type { PanelSessions } from "../panel-sessions";
 import type { Settings, Store } from "../store";
@@ -216,6 +217,26 @@ const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: Pa
       },
     )
     .get("/queue", ({ botStore }) => ({ jobs: botStore.list() }))
+    .post(
+      "/announcements",
+      async ({ body, request, status, botStore, botProfile }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        if (!botProfile.active || botStore.getSettings().token === "") {
+          return status(409, { error: "Выберите активного бота с токеном" });
+        }
+        const input = await prepareAnnouncement(body);
+        if (typeof input === "string") {
+          return status(422, { error: input });
+        }
+        const result = botStore.announcements.enqueue(input);
+        return result === null
+          ? status(422, { error: "Один или несколько чатов недоступны" })
+          : status(201, result);
+      },
+      { body: announcementBody },
+    )
     .get("/queue/summary", () => ({ bots: bots.queueSummary() }))
     .post(
       "/queue/:id/cancel",
@@ -227,7 +248,11 @@ const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: Pa
       },
       {
         params: t.Object({
-          id: t.Numeric({ minimum: 1, multipleOf: 1, maximum: Number.MAX_SAFE_INTEGER }),
+          id: t.Numeric({
+            minimum: Number.MIN_SAFE_INTEGER,
+            multipleOf: 1,
+            maximum: Number.MAX_SAFE_INTEGER,
+          }),
         }),
       },
     )
@@ -297,7 +322,10 @@ const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: Pa
             {
               targets: t.Array(
                 t.Object({
-                  id: t.Integer({ minimum: 1 }),
+                  id: t.Integer({
+                    minimum: Number.MIN_SAFE_INTEGER,
+                    maximum: Number.MAX_SAFE_INTEGER,
+                  }),
                   chatId: t.Union([t.String({ maxLength: 100 }), t.Null()]),
                 }),
                 { minItems: 1, maxItems: 100 },

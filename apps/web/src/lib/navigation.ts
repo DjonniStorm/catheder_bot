@@ -9,6 +9,7 @@ export const pages = [
   { id: "sources", label: "Источники" },
   { id: "news", label: "Новости" },
   { id: "admins", label: "Подключение админов" },
+  { id: "announcement", label: "Новое объявление" },
 ] as const;
 
 export type Page = (typeof pages)[number]["id"];

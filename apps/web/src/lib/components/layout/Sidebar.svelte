@@ -24,8 +24,11 @@
     sources: Radio,
     news: ClipboardList,
     admins: Users,
+    announcement: ClipboardList,
   };
-  const items = pages.map((item) => ({ ...item, icon: icons[item.id] }));
+  const items = pages
+    .filter(({ id }) => id !== "announcement")
+    .map((item) => ({ ...item, icon: icons[item.id] }));
 </script>
 
 <aside class="panel-sidebar">

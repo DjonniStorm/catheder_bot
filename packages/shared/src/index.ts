@@ -1,3 +1,7 @@
+import type { AnnouncementPartKind } from "./announcements";
+
+export * from "./announcements";
+
 export interface News {
   id: number;
   url: string;
@@ -35,6 +39,12 @@ export interface QueueJob extends Omit<News, "text"> {
   retryAt: number;
   messageId: number | null;
   error: string | null;
+  announcement?: {
+    id: number;
+    position: number;
+    kind: AnnouncementPartKind;
+    fileCount: number;
+  } | null;
 }
 
 export interface QueueSummary {

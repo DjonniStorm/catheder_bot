@@ -1,4 +1,5 @@
 import type {
+  AttachmentKind,
   CatalogNews,
   NewsDistribution,
   NewsFilters,
@@ -121,11 +122,45 @@ export class PanelApi {
         unwrapPanelResult(await this.client.api.users.get({ fetch: { signal } })).users,
     );
   }
-  chats(): Task<TelegramChat[]> {
+  chats(botId?: string): Task<TelegramChat[]> {
+    const client =
+      botId === undefined ? this.client : createPanelClient(window.location.origin, botId);
     return this.read(
-      "chats",
-      async (signal) =>
-        unwrapPanelResult(await this.client.api.chats.get({ fetch: { signal } })).chats,
+      botId === undefined ? "chats" : `chats:${botId}`,
+      async (signal) => unwrapPanelResult(await client.api.chats.get({ fetch: { signal } })).chats,
+    );
+  }
+
+  createAnnouncement(
+    botId: string,
+    draft: {
+      requestId: string;
+      title: string;
+      text: string;
+      recipients: string[];
+      kinds: AttachmentKind[];
+      files: File[];
+    },
+  ): Task<{ id: number }> {
+    const client = createPanelClient(window.location.origin, botId);
+    return panelRequests.run(
+      { key: "create-announcement", policy: "exclusive", timeoutMs: 120_000 },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await client.api.announcements.post(
+            {
+              draft: {
+                requestId: draft.requestId,
+                title: draft.title,
+                text: draft.text,
+                recipients: draft.recipients,
+                kinds: draft.kinds,
+              },
+              files: draft.files.length === 0 ? undefined : draft.files,
+            },
+            { fetch: { signal } },
+          ),
+        ),
     );
   }
   events(): Task<TelegramEvent[]> {

@@ -8,6 +8,7 @@
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import Topbar from "$lib/components/layout/Topbar.svelte";
   import Admins from "$lib/features/admins/Page.svelte";
+  import Announcement from "$lib/features/announcements/Page.svelte";
   import Login from "$lib/features/auth/Login.svelte";
   import Bots from "$lib/features/bots/Page.svelte";
   import Chats from "$lib/features/chats/Page.svelte";
@@ -155,6 +156,10 @@
           {:else if page === "sources"}<Sources bots={bots.data ?? []} />
           {:else if page === "news"}<News />
           {:else if page === "admins"}<Admins />
+          {:else if page === "announcement"}<Announcement
+              bots={bots.data ?? []}
+              selectedBotId={botId}
+            />
           {:else if page === "bots"}
             <Bots
               bots={bots.data ?? []}

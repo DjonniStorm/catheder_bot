@@ -8,10 +8,13 @@ import { HttpError, RequestRunner } from "./requests";
 
 export const panelSessionExpired = "panel-session-expired";
 
-export const createPanelClient = (origin: string): ReturnType<typeof treaty<PanelContract>> =>
+export const createPanelClient = (
+  origin: string,
+  botId?: string,
+): ReturnType<typeof treaty<PanelContract>> =>
   treaty<PanelContract>(origin, {
     fetch: { credentials: "same-origin" },
-    headers: () => ({ "x-panel-request": "1", "x-panel-bot": currentBotId() }),
+    headers: () => ({ "x-panel-request": "1", "x-panel-bot": botId ?? currentBotId() }),
     parseDate: false,
   });
 

@@ -22,7 +22,19 @@ interface ApiOptions {
 
 const buildApp = (options: ApiOptions) => {
   const bots = options.bots ?? new BotRegistry(options.store, () => new Store(":memory:"));
+  const sessions = new PanelSessions(options.adminPassword, options.secureCookies);
   return new Elysia()
+    .onRequest(({ request, status }) => {
+      const upload =
+        request.method === "POST" &&
+        /^\/api\/announcements\/?$/u.test(new URL(request.url).pathname);
+      if (upload && !sessions.authorized(request)) {
+        return status(401, { error: "Войди в панель" });
+      }
+      if (!upload && Number(request.headers.get("content-length")) > 1_000_000) {
+        return status(413, { error: "Запрос слишком большой" });
+      }
+    })
     .onError(({ code, status }) =>
       match(code)
         .with("VALIDATION", "PARSE", () => status(400, { error: "Некорректный запрос" }))
@@ -35,7 +47,7 @@ const buildApp = (options: ApiOptions) => {
         ...options,
         bots,
         sourceUrl: options.sourceUrl ?? "https://is.ulstu.ru/news",
-        sessions: new PanelSessions(options.adminPassword, options.secureCookies),
+        sessions,
       }),
     )
     .use(webhookRoutes({ ...options, bots }))
