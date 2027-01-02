@@ -1,8 +1,9 @@
+import type { BotRegistry } from "./bots/registry";
 import type { Store } from "./store";
 import { deliverNext, sendMessage } from "./telegram/delivery";
 
 interface RuntimeOptions {
-  store: Store;
+  bots: BotRegistry;
   secret: string;
   pollerUrl: string;
 }
@@ -35,13 +36,28 @@ export class ApiRuntime {
   async runDelivery(): Promise<void> {
     while (!this.stopping) {
       try {
-        if (await deliverNext(this.options.store, sendMessage)) {
-          continue;
-        }
+        this.options.bots.flushFanout();
       } catch {
-        console.error("Не удалось обработать очередь Telegram");
+        console.error("Не удалось распределить новости между ботами");
       }
-      await Bun.sleep(1000);
+      const deliveries = await Promise.all(
+        this.options.bots.active().map(({ store }) => this.deliver(store)),
+      );
+      await this.options.bots.notifyUncertain(sendMessage).catch(() => {
+        console.error("Не удалось обработать уведомления администраторам");
+      });
+      if (!deliveries.some(Boolean)) {
+        await Bun.sleep(1000);
+      }
+    }
+  }
+
+  private async deliver(store: Store): Promise<boolean> {
+    try {
+      return await deliverNext(store, sendMessage);
+    } catch {
+      console.error("Не удалось обработать очередь Telegram");
+      return false;
     }
   }
 

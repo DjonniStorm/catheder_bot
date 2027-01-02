@@ -250,6 +250,9 @@
 .queue-page-surface {
   min-height: 268px;
 }
+.queue-page-surface [data-slot="card-content"] {
+  padding: 1rem;
+}
 .queue-page-surface .queue-table th {
   padding: 18px 24px;
   line-height: 20px;
@@ -632,6 +635,11 @@ input[type="checkbox"] {
   margin: 8px 0;
 }
 @media (max-width: 639px) {
+  .panel-topbar,
+  .panel-topbar.inner-topbar {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
   .panel-topbar {
     min-height: 80px;
     padding: 12px 16px;
@@ -658,6 +666,7 @@ input[type="checkbox"] {
   }
   .topbar-actions {
     gap: 4px;
+    flex-wrap: wrap;
   }
   .topbar-actions [data-slot="button"][href] {
     min-height: 44px;

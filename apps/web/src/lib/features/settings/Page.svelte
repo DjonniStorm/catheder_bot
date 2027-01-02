@@ -11,6 +11,7 @@
   import { Input } from "$lib/components/ui/input";
 
   import { Resource } from "../resource.svelte";
+  import SourceAssignment from "./SourceAssignment.svelte";
 
   const settings = new Resource<TelegramSettings>();
   let token = $state("");
@@ -77,6 +78,7 @@
     </Button>
   {/snippet}
 </PageHeading>
+<SourceAssignment />
 {#if settings.loading && settings.data === null}
   <LoadState
     loading={true}

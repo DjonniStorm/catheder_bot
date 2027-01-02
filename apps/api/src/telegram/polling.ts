@@ -1,3 +1,5 @@
+import type { NotificationAdmin } from "@catheder/shared";
+
 import type { Store } from "../store";
 import { TelegramBot } from "./bot";
 import { isRecord } from "./updates";
@@ -8,8 +10,12 @@ export class TelegramPolling {
   private token = "";
   private offset = 0;
 
-  constructor(private readonly store: Store) {
-    this.bot = new TelegramBot(store);
+  constructor(
+    private readonly store: Store,
+    private readonly isActive: () => boolean = () => true,
+    bindAdmin?: (code: string, admin: NotificationAdmin) => boolean,
+  ) {
+    this.bot = new TelegramBot(store, fetch, bindAdmin);
   }
 
   stop(): void {
@@ -17,7 +23,7 @@ export class TelegramPolling {
   }
 
   async run(): Promise<void> {
-    while (!this.shutdown.signal.aborted) {
+    while (!this.shutdown.signal.aborted && this.isActive()) {
       try {
         await this.poll();
       } catch {
@@ -40,7 +46,11 @@ export class TelegramPolling {
 
     const updates = await this.fetchUpdates(token);
     for (const update of updates) {
-      if (this.shutdown.signal.aborted || this.store.getSettings().token !== token) {
+      if (
+        this.shutdown.signal.aborted ||
+        !this.isActive() ||
+        this.store.getSettings().token !== token
+      ) {
         return;
       }
       const id: unknown = isRecord(update) ? update.update_id : null;
@@ -60,7 +70,13 @@ export class TelegramPolling {
       body: JSON.stringify({
         offset: this.offset,
         timeout: 25,
-        allowed_updates: ["message", "callback_query", "my_chat_member", "channel_post"],
+        allowed_updates: [
+          "message",
+          "callback_query",
+          "my_chat_member",
+          "chat_member",
+          "channel_post",
+        ],
       }),
     });
     const payload: unknown = await response.json();

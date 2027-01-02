@@ -6,9 +6,16 @@
   let {
     title,
     description,
+    parent,
     actions,
     help,
-  }: { title: string; description: string; actions?: Snippet; help?: Snippet } = $props();
+  }: {
+    title: string;
+    description: string;
+    parent?: { label: string; href: string };
+    actions?: Snippet;
+    help?: Snippet;
+  } = $props();
 </script>
 
 <div class="page-heading">
@@ -19,6 +26,12 @@
           <Breadcrumb.Link href="#overview">Главная</Breadcrumb.Link>
         </Breadcrumb.Item>
         <Breadcrumb.Separator>/</Breadcrumb.Separator>
+        {#if parent}
+          <Breadcrumb.Item>
+            <Breadcrumb.Link href={parent.href}>{parent.label}</Breadcrumb.Link>
+          </Breadcrumb.Item>
+          <Breadcrumb.Separator>/</Breadcrumb.Separator>
+        {/if}
         <Breadcrumb.Item><Breadcrumb.Page>{title}</Breadcrumb.Page></Breadcrumb.Item>
       </Breadcrumb.List>
     </Breadcrumb.Root>

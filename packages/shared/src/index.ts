@@ -1,3 +1,7 @@
+import type { AnnouncementPartKind } from "./announcements";
+
+export * from "./announcements";
+
 export interface News {
   id: number;
   url: string;
@@ -6,16 +10,54 @@ export interface News {
   publishedAt: string | null;
 }
 
-export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncertain";
+export interface CatalogNews extends News {
+  sourceId: "department";
+}
+
+export interface NewsSourceSummary {
+  id: "department";
+  name: string;
+  url: string;
+  botIds: string[];
+  poll: PollState;
+  intervalMinutes: number | null;
+}
+
+export interface NewsDistribution {
+  deliveries: number;
+  excluded: { chat: string; reason: string }[];
+}
+
+export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncertain" | "cancelled";
 
 export interface QueueJob extends Omit<News, "text"> {
   chatId: string | null;
   chatTitle?: string | null;
+  destination?: string | null;
   state: DeliveryState;
   attempts: number;
   retryAt: number;
   messageId: number | null;
   error: string | null;
+  announcement?: {
+    id: number;
+    position: number;
+    kind: AnnouncementPartKind;
+    fileCount: number;
+  } | null;
+}
+
+export interface QueueSummary {
+  id: string;
+  name: string;
+  waiting: number;
+  failed: number;
+  uncertain: number;
+}
+
+export interface NotificationAdmin {
+  id: string;
+  name: string;
 }
 
 export interface PollStatus {
@@ -35,6 +77,18 @@ export interface TelegramSettings {
   chatId: string;
   enabled: boolean;
   richNews: boolean;
+}
+
+export interface BotProfile {
+  id: string;
+  name: string;
+  active: boolean;
+  hidden: boolean;
+  notifiesAdmins: boolean;
+}
+
+export interface PanelBot extends BotProfile {
+  hasToken: boolean;
 }
 
 export type TelegramChatType = "private" | "group" | "supergroup" | "channel";
@@ -59,11 +113,14 @@ export interface TelegramChat {
   updatedAt: string;
   enabled: boolean;
   filters: NewsFilters;
+  block: "bot" | "global" | null;
+  delegateCount: number;
 }
 
 export const isPublicationTarget = (
-  chat: Pick<TelegramChat, "type" | "status" | "canSend">,
-): boolean => chat.type !== "private" && chat.status === "active" && chat.canSend;
+  chat: Pick<TelegramChat, "type" | "status" | "canSend" | "block">,
+): boolean =>
+  chat.type !== "private" && chat.status === "active" && chat.canSend && chat.block === null;
 
 export interface TelegramUser {
   id: string;

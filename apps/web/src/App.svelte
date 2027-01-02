@@ -1,20 +1,30 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
+  import type { PanelBot } from "@catheder/shared";
+
   import { panelSessionExpired } from "$lib/api/client";
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import Topbar from "$lib/components/layout/Topbar.svelte";
+  import Admins from "$lib/features/admins/Page.svelte";
+  import Announcement from "$lib/features/announcements/Page.svelte";
   import Login from "$lib/features/auth/Login.svelte";
+  import Bots from "$lib/features/bots/Page.svelte";
   import Chats from "$lib/features/chats/Page.svelte";
   import Events from "$lib/features/events/Page.svelte";
+  import News from "$lib/features/news/Page.svelte";
   import Overview from "$lib/features/overview/Page.svelte";
   import Queue from "$lib/features/queue/Page.svelte";
+  import { Resource } from "$lib/features/resource.svelte";
   import Settings from "$lib/features/settings/Page.svelte";
+  import Sources from "$lib/features/sources/Page.svelte";
   import Users from "$lib/features/users/Page.svelte";
-  import { currentPage, pages } from "$lib/navigation";
+  import { currentBotId, currentPage, pages, selectBot } from "$lib/navigation";
 
   let page = $state(currentPage());
+  let botId = $state(currentBotId());
+  const bots = new Resource<PanelBot[]>();
   let authenticated = $state(false);
   let checkingSession = $state(true);
   let sessionError = $state("");
@@ -30,6 +40,21 @@
       ? (pages.find((item) => item.id === page)?.label ?? "Обзор")
       : "Вход администратора",
   );
+
+  const loadBots = async (): Promise<void> => {
+    await bots.load(() => panelApi.bots());
+    const fallback = bots.data?.[0];
+    if (fallback !== undefined && !bots.data?.some((bot) => bot.id === currentBotId())) {
+      selectBot(fallback.id);
+    }
+  };
+
+  $effect(() => {
+    if (authenticated) {
+      void loadBots();
+      return () => bots.dispose();
+    }
+  });
 
   const checkSession = async (): Promise<void> => {
     checkingSession = true;
@@ -90,6 +115,7 @@
 <svelte:window
   onhashchange={() => {
     page = currentPage();
+    botId = currentBotId();
   }}
 />
 <svelte:head><title>{title} · Новости кафедры</title></svelte:head>
@@ -100,6 +126,9 @@
       {dark}
       onToggleTheme={toggleTheme}
       onLogout={authenticated && !signingOut ? () => void signOut() : undefined}
+      bots={authenticated ? (bots.data ?? []) : undefined}
+      {botId}
+      onSelectBot={(id) => selectBot(id)}
     />
     <main
       class={page === "overview" ? "panel-content overview-content" : "panel-content inner-content"}
@@ -118,12 +147,26 @@
         />
       {:else}
         {#if sessionError}<p class="error-copy" role="alert">{sessionError}</p>{/if}
-        {#key page}
+        {#key `${page}:${botId}`}
           {#if page === "overview"}<Overview />
           {:else if page === "queue"}<Queue />
           {:else if page === "chats"}<Chats />
           {:else if page === "users"}<Users />
           {:else if page === "events"}<Events />
+          {:else if page === "sources"}<Sources bots={bots.data ?? []} />
+          {:else if page === "news"}<News />
+          {:else if page === "admins"}<Admins />
+          {:else if page === "announcement"}<Announcement
+              bots={bots.data ?? []}
+              selectedBotId={botId}
+            />
+          {:else if page === "bots"}
+            <Bots
+              bots={bots.data ?? []}
+              loading={bots.loading}
+              error={bots.error}
+              onRefresh={loadBots}
+            />
           {:else}<Settings />{/if}
         {/key}
       {/if}
