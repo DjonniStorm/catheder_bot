@@ -89,11 +89,14 @@ export interface TelegramChat {
   updatedAt: string;
   enabled: boolean;
   filters: NewsFilters;
+  block: "bot" | "global" | null;
+  delegateCount: number;
 }
 
 export const isPublicationTarget = (
-  chat: Pick<TelegramChat, "type" | "status" | "canSend">,
-): boolean => chat.type !== "private" && chat.status === "active" && chat.canSend;
+  chat: Pick<TelegramChat, "type" | "status" | "canSend" | "block">,
+): boolean =>
+  chat.type !== "private" && chat.status === "active" && chat.canSend && chat.block === null;
 
 export interface TelegramUser {
   id: string;

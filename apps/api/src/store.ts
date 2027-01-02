@@ -50,6 +50,8 @@ export interface UserInput {
 
 export class Store {
   private readonly db: Database;
+  private globalBlocks: () => string[] = () => this.blockedChats(true);
+  private sharedCatalog: ((filters: NewsFilters) => News | null) | null = null;
 
   constructor(path: string) {
     this.db = new Database(path, { strict: true });
@@ -365,7 +367,11 @@ export class Store {
         "SELECT chatId, filters FROM chat_subscriptions WHERE enabled = 1",
       )
       .all();
+    const blocked = new Set(this.deliveryBlocks());
     for (const subscription of subscriptions) {
+      if (blocked.has(subscription.chatId)) {
+        continue;
+      }
       const reason = newsFilterReason(news, parseNewsFilters(subscription.filters));
       if (reason === null) {
         this.db
@@ -490,12 +496,19 @@ export class Store {
             "SELECT type, status, canSend FROM chats WHERE id = ?",
           )
           .get(chatId);
-        if (chat === null || !isPublicationTarget({ ...chat, canSend: chat.canSend === 1 })) {
+        if (
+          chat === null ||
+          !isPublicationTarget({
+            ...chat,
+            canSend: chat.canSend === 1,
+            block: this.chatBlock(chatId),
+          })
+        ) {
           return "invalid-chat" as const;
         }
 
         const result = this.db
-          .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId) VALUES (?, ?)")
+          .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId, automatic) VALUES (?, ?, 0)")
           .run(newsId, chatId);
         return result.changes === 1 ? ("queued" as const) : ("exists" as const);
       })
@@ -518,7 +531,7 @@ export class Store {
           .run();
         const chats = this.db
           .query(
-            "UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL WHERE state = 'failed'",
+            "UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL, automatic = 0, paused = 0 WHERE state = 'failed'",
           )
           .run();
         return defaults.changes + chats.changes;
@@ -537,7 +550,7 @@ export class Store {
                 .run(id)
             : this.db
                 .query(
-                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL, messageId = NULL WHERE newsId = ? AND chatId = ? AND ${state}`,
+                  `UPDATE chat_delivery SET state = 'pending', retryAt = 0, error = NULL, messageId = NULL, automatic = 0, paused = 0 WHERE newsId = ? AND chatId = ? AND ${state}`,
                 )
                 .run(id, chatId);
         count += result.changes;
@@ -549,7 +562,7 @@ export class Store {
   listChats(): TelegramChat[] {
     return this.db
       .query<
-        Omit<TelegramChat, "canSend" | "enabled" | "filters" | "status"> & {
+        Omit<TelegramChat, "canSend" | "enabled" | "filters" | "status" | "block"> & {
           canSend: number;
           enabled: number;
           status: TelegramChatStatus;
@@ -558,7 +571,8 @@ export class Store {
         [string]
       >(
         `SELECT c.id, c.type, c.title, c.username, c.status, c.canSend, c.memberCount,
-          c.updatedAt, COALESCE(s.enabled, 0) enabled, COALESCE(s.filters, ?) filters
+          c.updatedAt, COALESCE(s.enabled, 0) enabled, COALESCE(s.filters, ?) filters,
+          (SELECT COUNT(*) FROM chat_delegates WHERE chatId = c.id) AS delegateCount
           FROM chats c LEFT JOIN chat_subscriptions s ON s.chatId = c.id ORDER BY c.updatedAt DESC`,
       )
       .all(JSON.stringify(defaultNewsFilters))
@@ -567,7 +581,111 @@ export class Store {
         canSend: chat.canSend === 1,
         enabled: chat.enabled === 1,
         filters: parseNewsFilters(chat.filters),
+        block: this.chatBlock(chat.id),
       }));
+  }
+
+  useGlobalBlocks(read: () => string[]): void {
+    this.globalBlocks = read;
+  }
+
+  blockedChats(global: boolean): string[] {
+    return this.db
+      .query<{ chatId: string }, [number]>("SELECT chatId FROM chat_blocks WHERE global = ?")
+      .all(Number(global))
+      .map(({ chatId }) => chatId);
+  }
+
+  private deliveryBlocks(): string[] {
+    return [...this.globalBlocks(), ...this.blockedChats(false)];
+  }
+
+  chatBlock(chatId: string): TelegramChat["block"] {
+    const id = chatId.startsWith("@")
+      ? (this.db
+          .query<{ id: string }, [string]>("SELECT id FROM chats WHERE username = ? COLLATE NOCASE")
+          .get(chatId.slice(1))?.id ?? chatId)
+      : chatId;
+    return this.globalBlocks().includes(id)
+      ? "global"
+      : this.blockedChats(false).includes(id)
+        ? "bot"
+        : null;
+  }
+
+  setChatBlock(chatId: string, global: boolean, blocked: boolean): void {
+    this.db
+      .query(
+        blocked
+          ? "INSERT OR IGNORE INTO chat_blocks(chatId, global) VALUES (?, ?)"
+          : "DELETE FROM chat_blocks WHERE chatId = ? AND global = ?",
+      )
+      .run(chatId, Number(global));
+  }
+
+  hasDelegate(chatId: string, userId: string): boolean {
+    return (
+      this.db
+        .query("SELECT 1 FROM chat_delegates WHERE chatId = ? AND userId = ?")
+        .get(chatId, userId) !== null
+    );
+  }
+
+  managementChat(userId: string): string | null {
+    return (
+      this.db
+        .query<{ chatId: string }, [string]>("SELECT chatId FROM chat_context WHERE userId = ?")
+        .get(userId)?.chatId ?? null
+    );
+  }
+
+  setManagementChat(userId: string, chatId: string): void {
+    this.db.query("INSERT OR REPLACE INTO chat_context VALUES (?, ?)").run(userId, chatId);
+  }
+
+  setDelegateRequest(userId: string, chatId: string, requestId: number, granted: boolean): void {
+    this.db
+      .query("INSERT OR REPLACE INTO delegate_requests VALUES (?, ?, ?, ?)")
+      .run(userId, chatId, requestId, Number(granted));
+  }
+
+  takeDelegateRequest(
+    userId: string,
+    requestId: string,
+  ): { chatId: string; granted: number } | null {
+    return this.db
+      .query<{ chatId: string; granted: number }, [string, string]>(
+        "DELETE FROM delegate_requests WHERE userId = ? AND requestId = ? RETURNING chatId, granted",
+      )
+      .get(userId, requestId);
+  }
+
+  setDelegate(chatId: string, userId: string, granted: boolean): void {
+    this.db
+      .query(
+        granted
+          ? "INSERT OR IGNORE INTO chat_delegates VALUES (?, ?)"
+          : "DELETE FROM chat_delegates WHERE chatId = ? AND userId = ?",
+      )
+      .run(chatId, userId);
+  }
+
+  useSharedCatalog(read: (filters: NewsFilters) => News | null): void {
+    this.sharedCatalog = read;
+  }
+
+  latestMatchingNews(filters: NewsFilters): News | null {
+    if (this.sharedCatalog !== null) {
+      return this.sharedCatalog(filters);
+    }
+    return (
+      this.db
+        .query<News, []>(
+          "SELECT id, url, title, text, publishedAt FROM news_catalog ORDER BY publishedAt DESC, seenAt DESC, id DESC",
+        )
+        .all()
+        .find((news) => newsFilterReason(news, filters) === null) ?? null
+    );
   }
 
   markChatWritable(chatId: string): void {
@@ -604,11 +722,25 @@ export class Store {
 
   saveChatFilters(chatId: string, enabled: boolean, filters: NewsFilters): void {
     this.db
-      .query(
-        `INSERT INTO chat_subscriptions(chatId, enabled, filters) VALUES (?, ?, ?)
+      .transaction(() => {
+        this.db
+          .query(
+            `INSERT INTO chat_subscriptions(chatId, enabled, filters) VALUES (?, ?, ?)
          ON CONFLICT(chatId) DO UPDATE SET enabled = excluded.enabled, filters = excluded.filters`,
-      )
-      .run(chatId, Number(enabled), JSON.stringify(filters));
+          )
+          .run(chatId, Number(enabled), JSON.stringify(filters));
+        if (!enabled) {
+          this.db
+            .query(
+              `UPDATE chat_delivery SET paused = 1,
+          state = CASE WHEN state = 'pending' THEN 'failed' ELSE state END,
+          error = CASE WHEN state = 'pending' THEN 'Рассылка на паузе' ELSE error END
+          WHERE chatId = ? AND automatic = 1 AND state IN ('pending', 'sending')`,
+            )
+            .run(chatId);
+        }
+      })
+      .immediate();
   }
 
   saveUser(user: UserInput): void {
@@ -643,16 +775,19 @@ export class Store {
       .all(limit);
   }
 
-  claim(now: number): Job | null {
+  claim(now: number, defaultChatId: string | null = this.getSettings().chatId): Job | null {
+    const blocked = this.deliveryBlocks();
     const claimNext = this.db.transaction(() => {
       const chatJob = this.db
-        .query<Job, [number]>(
+        .query<Job, [number, string]>(
           `SELECT n.*, d.state, d.attempts, d.retryAt, d.messageId, d.error, d.chatId
            FROM chat_delivery d JOIN news n ON n.id = d.newsId
-           WHERE d.state IN ('pending', 'sending') AND d.retryAt <= ?
+           JOIN chats c ON c.id = d.chatId
+           WHERE d.state = 'pending' AND d.retryAt <= ? AND c.canSend = 1 AND c.status = 'active'
+             AND d.chatId NOT IN (SELECT value FROM json_each(?))
            ORDER BY d.newsId LIMIT 1`,
         )
-        .get(now);
+        .get(now, JSON.stringify(blocked));
       if (chatJob !== null) {
         this.db
           .query(
@@ -670,7 +805,12 @@ export class Store {
       `,
         )
         .get();
-      if (job?.state !== "pending" || job.retryAt > now) {
+      if (
+        job?.state !== "pending" ||
+        job.retryAt > now ||
+        defaultChatId === null ||
+        this.chatBlock(defaultChatId) !== null
+      ) {
         return null;
       }
       this.db
@@ -698,9 +838,12 @@ export class Store {
   ): void {
     this.db
       .query(
-        "UPDATE chat_delivery SET state = ?, retryAt = ?, messageId = ?, error = ? WHERE newsId = ? AND chatId = ? AND state = 'sending'",
+        `UPDATE chat_delivery SET state = CASE WHEN paused = 1 AND $state = 'pending' THEN 'failed' ELSE $state END,
+           retryAt = $retryAt, messageId = $messageId,
+           error = CASE WHEN paused = 1 AND $state = 'pending' THEN 'Рассылка на паузе' ELSE $error END
+         WHERE newsId = $id AND chatId = $chatId AND state = 'sending'`,
       )
-      .run(result.state, result.retryAt, result.messageId, result.error, id, chatId);
+      .run({ ...result, id, chatId });
   }
 
   recover(): void {

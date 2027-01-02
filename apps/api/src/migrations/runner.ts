@@ -62,6 +62,21 @@ const migrations: Migration[] = [
       CREATE INDEX catalog_snapshots_catalog ON catalog_snapshots(catalogId);
     `,
   },
+  {
+    version: 4,
+    name: "chat-access-and-subscription-pause",
+    sql: `
+      CREATE TABLE chat_blocks (chatId TEXT NOT NULL, global INTEGER NOT NULL, PRIMARY KEY (chatId, global));
+      CREATE TABLE chat_delegates (chatId TEXT NOT NULL, userId TEXT NOT NULL, PRIMARY KEY (chatId, userId));
+      CREATE TABLE chat_context (userId TEXT PRIMARY KEY, chatId TEXT NOT NULL);
+      CREATE TABLE delegate_requests (
+        userId TEXT PRIMARY KEY, chatId TEXT NOT NULL, requestId INTEGER NOT NULL, granted INTEGER NOT NULL
+      );
+      ALTER TABLE chat_delivery ADD COLUMN automatic INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE chat_delivery ADD COLUMN paused INTEGER NOT NULL DEFAULT 0;
+      UPDATE chat_delivery SET automatic = 0 WHERE newsId IN (SELECT jobId FROM catalog_snapshots);
+    `,
+  },
 ];
 
 export class MigrationRunner {

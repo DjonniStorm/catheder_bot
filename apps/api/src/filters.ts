@@ -25,7 +25,8 @@ export const newsFilterReason = (news: News, filters: NewsFilters): string | nul
     hasIncludedKeyword:
       include.length === 0 || include.some((keyword) => containsKeyword(news, keyword)),
     hasAllowedSource:
-      filters.sources.length === 0 || filters.sources.some((source) => news.url.includes(source)),
+      filters.sources.length === 0 ||
+      filters.sources.some((source) => source === "department" || news.url.includes(source)),
   })
     .with({ hasExcludedKeyword: true }, () => "Совпало слово из списка исключений")
     .with({ hasIncludedKeyword: false }, () => "Нет ни одного слова из фильтра")

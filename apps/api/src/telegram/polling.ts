@@ -67,7 +67,13 @@ export class TelegramPolling {
       body: JSON.stringify({
         offset: this.offset,
         timeout: 25,
-        allowed_updates: ["message", "callback_query", "my_chat_member", "channel_post"],
+        allowed_updates: [
+          "message",
+          "callback_query",
+          "my_chat_member",
+          "chat_member",
+          "channel_post",
+        ],
       }),
     });
     const payload: unknown = await response.json();

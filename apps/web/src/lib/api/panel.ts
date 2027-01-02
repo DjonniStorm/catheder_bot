@@ -184,6 +184,28 @@ export class PanelApi {
     );
   }
 
+  addChatLink(): Task<string | null> {
+    return this.read(
+      "chat-add-link",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.chats["add-link"].get({ fetch: { signal } })).url,
+    );
+  }
+
+  chatBlock(
+    id: string,
+    scope: "bot" | "global",
+    blocked: boolean,
+  ): Task<{ block: TelegramChat["block"] }> {
+    return panelRequests.run({ key: `chat-block:${id}`, policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(
+        await this.client.api
+          .chats({ chatId: id })
+          .block.put({ scope, blocked }, { fetch: { signal } }),
+      ),
+    );
+  }
+
   subscription(
     id: string,
     enabled: boolean,

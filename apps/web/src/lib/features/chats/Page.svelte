@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
 
-  import type { NewsFilters, TelegramChat } from "@catheder/shared";
+  import type { NewsSourceSummary, TelegramChat } from "@catheder/shared";
 
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
@@ -16,6 +16,8 @@
   import Subscription from "./Subscription.svelte";
 
   const chats = new Resource<TelegramChat[]>();
+  const sources = new Resource<NewsSourceSummary[]>();
+  const addLink = new Resource<string | null>();
   let selected = $state<TelegramChat | null>(null);
   let helpOpen = $state(false);
   let helpDialog = $state<HTMLDialogElement>();
@@ -27,43 +29,28 @@
   });
 
   const load = () => chats.load(() => panelApi.chats());
+  const openHelp = (): void => {
+    helpOpen = true;
+    void addLink.load(() => panelApi.addChatLink());
+  };
 
   onMount(() => {
     void load();
-    return () => chats.dispose();
+    void sources.load(() => panelApi.sources());
+    return () => {
+      chats.dispose();
+      sources.dispose();
+      addLink.dispose();
+    };
   });
-
-  const saved = (enabled: boolean, filters: NewsFilters) => {
-    if (chats.data && selected) {
-      chats.data = chats.data.map((chat) =>
-        chat.id === selected.id ? { ...chat, enabled, filters } : chat,
-      );
-    }
-    selected = null;
-  };
 </script>
 
-<PageHeading
-  title="Telegram-чаты"
-  description="Группы и каналы, в которых Telegram сообщил об изменении статуса бота."
->
+<PageHeading title="Telegram-чаты" description="Группы, каналы и личные подписки выбранного бота.">
   {#snippet help()}
-    <HelpButton
-      label="Как подключить чат"
-      onclick={() => {
-        helpOpen = true;
-      }}
-    />
+    <HelpButton label="Как подключить чат" onclick={openHelp} />
   {/snippet}
   {#snippet actions()}
-    <Button
-      class="h-11 chat-add-button"
-      onclick={() => {
-        helpOpen = true;
-      }}
-    >
-      Добавить бота в чат
-    </Button>
+    <Button class="h-11 chat-add-button" onclick={openHelp}>Добавить бота в чат</Button>
   {/snippet}
 </PageHeading>
 
@@ -79,25 +66,27 @@
         <Table.Header>
           <Table.Row>
             <Table.Head>Чат</Table.Head><Table.Head>Тип</Table.Head><Table.Head>Права</Table.Head>
-            <Table.Head>Подписка</Table.Head><Table.Head>Обновлён</Table.Head>
+            <Table.Head>Подписка</Table.Head><Table.Head>Доступ</Table.Head><Table.Head>
+              Обновлён
+            </Table.Head>
           </Table.Row>
         </Table.Header>
         <Table.Body>
           {#if chats.loading && chats.data === null}
             <Table.Row>
-              <Table.Cell colspan={5} class="directory-state-cell">
+              <Table.Cell colspan={6} class="directory-state-cell">
                 <LoadState loading={true} error="" onRetry={load} />
               </Table.Cell>
             </Table.Row>
           {:else if chats.error && chats.data === null}
             <Table.Row>
-              <Table.Cell colspan={5} class="directory-state-cell">
+              <Table.Cell colspan={6} class="directory-state-cell">
                 <LoadState loading={false} error={chats.error} onRetry={load} />
               </Table.Cell>
             </Table.Row>
           {:else if !chats.data?.length}
             <Table.Row>
-              <Table.Cell colspan={5} class="directory-empty-cell">
+              <Table.Cell colspan={6} class="directory-empty-cell">
                 <div class="directory-empty">
                   <strong>Пока нет подключённых чатов</strong>
                   <p>Добавьте бота в группу или канал и разрешите ему отправлять сообщения.</p>
@@ -108,7 +97,9 @@
             {#each chats.data as chat (chat.id)}
               <Table.Row>
                 <Table.Cell data-label="Чат">
-                  <strong>{chat.title ?? chat.id}</strong>{#if chat.username}<div class="muted">
+                  <strong>
+                    {chat.title ?? chat.username ?? "Чат без названия"}
+                  </strong>{#if chat.username}<div class="muted">
                       @{chat.username}
                     </div>{/if}
                 </Table.Cell>
@@ -117,6 +108,11 @@
                   <Badge variant={chat.canSend ? "secondary" : "destructive"}>
                     {chat.canSend ? "Можно писать" : "Нет прав"}
                   </Badge>
+                  {#if chat.block !== null}
+                    <Badge variant="destructive">
+                      {chat.block === "global" ? "Блокировка у всех ботов" : "Чат заблокирован"}
+                    </Badge>
+                  {/if}
                 </Table.Cell>
                 <Table.Cell data-label="Подписка">
                   <Button
@@ -126,8 +122,11 @@
                       selected = chat;
                     }}
                   >
-                    {chat.enabled ? "Настроена" : "Настроить"}
+                    {chat.enabled ? "Включена" : "Выключена"}
                   </Button>
+                </Table.Cell>
+                <Table.Cell data-label="Доступ">
+                  {chat.delegateCount > 0 ? `${chat.delegateCount} с доступом` : "—"}
                 </Table.Cell>
                 <Table.Cell data-label="Обновлён">
                   {new Date(chat.updatedAt).toLocaleString("ru-RU")}
@@ -144,10 +143,11 @@
 {#if selected}
   <Subscription
     chat={selected}
+    sources={sources.data ?? []}
     onClose={() => {
       selected = null;
     }}
-    onSave={saved}
+    onSave={load}
   />
 {/if}
 
@@ -166,9 +166,18 @@
     </p>
     <ol>
       <li>Добавь бота как участника.</li>
-      <li>Выдай права на публикацию.</li>
+      <li>
+        Разреши публикации. Для управления подпиской через Telegram назначь бота администратором.
+      </li>
       <li>Настрой подписку в этой таблице.</li>
     </ol>
+    {#if addLink.data !== null}
+      <Button href={addLink.data} target="_blank" rel="noreferrer">
+        Выбрать группу в Telegram
+      </Button>
+    {:else if addLink.loading}
+      <p class="muted" role="status">Получаем ссылку…</p>
+    {/if}
     <Button
       onclick={() => {
         helpDialog?.close();

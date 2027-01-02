@@ -121,10 +121,11 @@ export const deliverNext = async (
   now = Date.now(),
 ): Promise<boolean> => {
   const settings = store.getSettings();
-  if (!settings.enabled || settings.token === "" || settings.chatId === "") {
+  if (settings.token === "") {
     return false;
   }
-  const job = store.claim(now);
+  const defaultChatId = settings.enabled && settings.chatId !== "" ? settings.chatId : null;
+  const job = store.claim(now, defaultChatId);
   if (job === null) {
     return false;
   }

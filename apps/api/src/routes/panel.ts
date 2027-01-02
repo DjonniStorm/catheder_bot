@@ -6,6 +6,7 @@ import type { NewsSourceSummary, TelegramSettings } from "@catheder/shared";
 import { type BotRegistry, defaultBotId } from "../bots/registry";
 import type { PanelSessions } from "../panel-sessions";
 import type { Settings, Store } from "../store";
+import { TelegramBot } from "../telegram/bot";
 import type { SendMessage } from "../telegram/delivery";
 
 interface PanelOptions {
@@ -275,6 +276,29 @@ const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: Pa
       },
     )
     .get("/chats", ({ botStore }) => ({ chats: botStore.listChats() }))
+    .get("/chats/add-link", async ({ botStore }) => ({
+      url: await new TelegramBot(botStore).addGroupLink(),
+    }))
+    .put(
+      "/chats/:chatId/block",
+      ({ params, body, request, status, botStore }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        if (!botStore.listChats().some(({ id }) => id === params.chatId)) {
+          return status(404, { error: "Чат не найден" });
+        }
+        const target = body.scope === "global" ? store : botStore;
+        target.setChatBlock(params.chatId, body.scope === "global", body.blocked);
+        return { block: botStore.chatBlock(params.chatId) };
+      },
+      {
+        body: t.Object({
+          scope: t.Union([t.Literal("bot"), t.Literal("global")]),
+          blocked: t.Boolean(),
+        }),
+      },
+    )
     .get("/users", ({ botStore }) => ({ users: botStore.listUsers() }))
     .get("/telegram/events", ({ botStore }) => ({ events: botStore.listTelegramEvents() }))
     .get("/poll", () => store.getPollStatus())
@@ -334,6 +358,9 @@ const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: Pa
       const settings = botStore.getSettings();
       if (settings.token === "" || settings.chatId === "") {
         return status(400, { error: "Сначала укажи канал и токен" });
+      }
+      if (botStore.chatBlock(settings.chatId) !== null) {
+        return status(409, { error: "Отправка в этот чат заблокирована" });
       }
       const result = await send(settings, "Тестовое сообщение бота новостей кафедры.");
       return result.kind === "sent"

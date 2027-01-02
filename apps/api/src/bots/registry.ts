@@ -144,6 +144,12 @@ export class BotRegistry {
       return existing;
     }
     const store = this.openStore(bot.id);
+    store.useGlobalBlocks(() => this.primary.blockedChats(true));
+    store.useSharedCatalog((filters) =>
+      this.primary.sourceBotIds().includes(bot.id)
+        ? this.primary.latestMatchingNews(filters)
+        : null,
+    );
     store.recover();
     this.stores.set(bot.id, store);
     return store;
@@ -153,7 +159,9 @@ export class BotRegistry {
     store.stopPendingDeliveries();
     const settings = store.getSettings();
     const report = { sent: 0, failed: 0 };
-    const chats = store.listChats().filter((chat) => chat.enabled && chat.status === "active");
+    const chats = store
+      .listChats()
+      .filter((chat) => chat.enabled && chat.status === "active" && chat.block === null);
     for (const chat of chats) {
       if (!chat.canSend || settings.token === "") {
         report.failed += 1;

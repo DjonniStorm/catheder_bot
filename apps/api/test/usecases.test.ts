@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { defaultNewsFilters } from "../src/filters";
 import { Store } from "../src/store";
 import { TelegramUpdateService } from "../src/telegram/updates";
 
@@ -13,6 +14,46 @@ const update = {
 };
 
 describe("Telegram chat use cases", () => {
+  test("holds automatic retries after pause and honors global blocks before sending", () => {
+    const primary = new Store(":memory:");
+    const store = new Store(":memory:");
+    try {
+      store.useGlobalBlocks(() => primary.blockedChats(true));
+      new TelegramUpdateService(store).handle(update);
+      store.saveChatFilters("-10", true, defaultNewsFilters);
+      const news = {
+        id: 1,
+        url: "https://example.test/1",
+        title: "Тема",
+        text: "Текст",
+        publishedAt: null,
+      };
+      store.receive(news);
+      expect(store.claim(Date.now(), null)?.chatId).toBe("-10");
+      store.saveChatFilters("-10", false, defaultNewsFilters);
+      store.saveChatFilters("-10", true, defaultNewsFilters);
+      store.finishChatDelivery(1, "-10", {
+        state: "pending",
+        retryAt: 0,
+        messageId: null,
+        error: "HTTP 429",
+      });
+      expect(store.claim(Date.now(), null)).toBeNull();
+      expect(store.retryDeliveries([{ id: 1, chatId: "-10" }])).toBe(1);
+      primary.setChatBlock("-10", true, true);
+      expect(store.claim(Date.now(), null)).toBeNull();
+      expect(store.queueForChat(1, "-10")).toBe("invalid-chat");
+      store.setChatBlock("-10", false, true);
+      expect(store.chatBlock("-10")).toBe("global");
+      primary.setChatBlock("-10", true, false);
+      expect(store.chatBlock("-10")).toBe("bot");
+      store.setChatBlock("-10", false, false);
+      expect(store.claim(Date.now(), null)?.chatId).toBe("-10");
+    } finally {
+      store.close();
+      primary.close();
+    }
+  });
   test("queues an existing news item for a writable chat once without a subscription", () => {
     const store = new Store(":memory:");
     try {
