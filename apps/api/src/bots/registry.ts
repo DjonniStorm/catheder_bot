@@ -1,4 +1,4 @@
-import type { BotProfile, News, PanelBot } from "@catheder/shared";
+import type { BotProfile, News, NotificationAdmin, PanelBot, QueueSummary } from "@catheder/shared";
 
 import type { Store } from "../store";
 import type { SendMessage } from "../telegram/delivery";
@@ -48,6 +48,59 @@ export class BotRegistry {
         id: bot.id,
         store: this.storeFor(bot),
       }));
+  }
+
+  queueSummary(): QueueSummary[] {
+    return this.primary.botProfiles().map((bot) => ({
+      id: bot.id,
+      name: bot.name,
+      ...this.storeFor(bot).queueCounts(),
+    }));
+  }
+
+  notificationBot(): { id: string; store: Store } | null {
+    const bot = this.primary
+      .botProfiles()
+      .find(({ active, notifiesAdmins }) => active && notifiesAdmins);
+    return bot === undefined ? null : { id: bot.id, store: this.storeFor(bot) };
+  }
+
+  bindAdmin(id: string, code: string, admin: NotificationAdmin): boolean {
+    return this.notificationBot()?.id === id && this.primary.bindNotificationAdmin(id, code, admin);
+  }
+
+  async notifyUncertain(send: SendMessage): Promise<void> {
+    const notifier = this.notificationBot();
+    const recipients = this.primary.notificationAdmins();
+    if (notifier === null || recipients.length === 0) {
+      return;
+    }
+    const settings = notifier.store.getSettings();
+    if (settings.token === "") {
+      return;
+    }
+    for (const { id } of recipients) {
+      if (notifier.store.chatBlock(id) === null) {
+        await this.notifyAdmin(settings, id, send);
+      }
+    }
+  }
+
+  private async notifyAdmin(
+    settings: ReturnType<Store["getSettings"]>,
+    id: string,
+    send: SendMessage,
+  ): Promise<void> {
+    for (const bot of this.primary.botProfiles()) {
+      const store = this.storeFor(bot);
+      for (const job of store.unreportedDeliveries(id)) {
+        if (store.reserveDeliveryAlert(job, id)) {
+          const chat = job.chatTitle ?? job.destination ?? "Основной канал";
+          const message = `Доставка не подтверждена. Проверьте, появилось ли сообщение.\n\nБот: ${bot.name}\nЧат: ${chat}\nПубликация: ${job.title}`;
+          await send({ ...settings, chatId: id }, message).catch(() => undefined);
+        }
+      }
+    }
   }
 
   create(name: string): PanelBot {

@@ -10,7 +10,38 @@ import type { QueueJob } from "@catheder/shared";
 const pageSize = 10;
 
 export const queueRecipient = (job: QueueJob): string =>
-  job.chatTitle ?? job.chatId ?? "Основной канал";
+  job.chatTitle ?? (job.chatId === null ? "Основной канал" : "Чат без названия");
+
+export const deliveryLabels: Record<QueueJob["state"], string> = {
+  pending: "Ожидает",
+  sending: "Отправляется",
+  sent: "Доставлено",
+  failed: "Ошибка",
+  uncertain: "Не подтверждено",
+  cancelled: "Отменено",
+};
+
+export const isHistory = ({ state }: QueueJob): boolean =>
+  state === "sent" || state === "cancelled";
+
+export interface Publication {
+  id: number;
+  title: string;
+  jobs: QueueJob[];
+}
+
+export const groupPublications = (jobs: QueueJob[]): Publication[] => {
+  const grouped = new Map<number, Publication>();
+  for (const job of jobs) {
+    const publication = grouped.get(job.id);
+    if (publication === undefined) {
+      grouped.set(job.id, { id: job.id, title: job.title, jobs: [job] });
+    } else {
+      publication.jobs.push(job);
+    }
+  }
+  return [...grouped.values()];
+};
 
 export interface QueueFilters {
   title: string;
@@ -24,16 +55,24 @@ interface QueueView {
   pageCount: number;
   first: number;
   last: number;
-  jobs: QueueJob[];
+  publications: Publication[];
 }
 
 export class QueueTable {
-  private readonly table = createTable<QueueJob>({
+  private readonly table = createTable<Publication>({
     data: [],
     columns: [
       { accessorKey: "title", filterFn: "includesString" },
-      { id: "recipient", accessorFn: queueRecipient, filterFn: "includesString" },
-      { accessorKey: "state", filterFn: "equalsString" },
+      {
+        id: "recipient",
+        accessorFn: ({ jobs }) => jobs.map(queueRecipient).join("\n"),
+        filterFn: "includesString",
+      },
+      {
+        id: "state",
+        accessorFn: ({ jobs }) => jobs.map(({ state }) => state),
+        filterFn: "arrIncludes",
+      },
     ],
     state: {},
     onStateChange: () => undefined,
@@ -44,7 +83,7 @@ export class QueueTable {
     getPaginationRowModel: getPaginationRowModel(),
   });
 
-  view(data: QueueJob[], filters: QueueFilters, requestedPage: number): QueueView {
+  view(data: Publication[], filters: QueueFilters, requestedPage: number): QueueView {
     const columnFilters = [
       { id: "title", value: filters.title.trim() },
       { id: "recipient", value: filters.recipient.trim() },
@@ -64,7 +103,7 @@ export class QueueTable {
       pageCount,
       first: count === 0 ? 0 : page * pageSize + 1,
       last: Math.min((page + 1) * pageSize, count),
-      jobs: this.table.getRowModel().rows.map(({ original }) => original),
+      publications: this.table.getRowModel().rows.map(({ original }) => original),
     };
   }
 }

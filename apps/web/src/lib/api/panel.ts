@@ -3,9 +3,11 @@ import type {
   NewsDistribution,
   NewsFilters,
   NewsSourceSummary,
+  NotificationAdmin,
   PanelBot,
   PollState,
   QueueJob,
+  QueueSummary,
   TelegramChat,
   TelegramEvent,
   TelegramSettings,
@@ -140,6 +142,53 @@ export class PanelApi {
         unwrapPanelResult(await this.client.api.queue.get({ fetch: { signal } })).jobs,
     );
   }
+  queueSummary(): Task<QueueSummary[]> {
+    return this.read(
+      "queue-summary",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.queue.summary.get({ fetch: { signal } })).bots,
+    );
+  }
+
+  cancelPublication(id: number): Task<{ cancelled: number }> {
+    return panelRequests.run(
+      { key: `queue-cancel:${String(id)}`, policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await this.client.api.queue({ id }).cancel.post(undefined, { fetch: { signal } }),
+        ),
+    );
+  }
+
+  notificationAdmins(): Task<NotificationAdmin[]> {
+    return this.read(
+      "notification-admins",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api["notification-admins"].get({ fetch: { signal } }))
+          .admins,
+    );
+  }
+
+  inviteAdmin(): Task<{ url: string }> {
+    return panelRequests.run({ key: "invite-admin", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(
+        await this.client.api["notification-admins"].invite.post(undefined, { fetch: { signal } }),
+      ),
+    );
+  }
+
+  removeAdmin(id: string): Task<{ removed: boolean }> {
+    return panelRequests.run(
+      { key: `remove-admin:${id}`, policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await this.client.api["notification-admins"]({ id }).delete(undefined, {
+            fetch: { signal },
+          }),
+        ),
+    );
+  }
+
   retryQueue(
     body:
       | { allFailed: true }

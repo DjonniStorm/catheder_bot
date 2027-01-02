@@ -43,6 +43,9 @@ export class ApiRuntime {
       const deliveries = await Promise.all(
         this.options.bots.active().map(({ store }) => this.deliver(store)),
       );
+      await this.options.bots.notifyUncertain(sendMessage).catch(() => {
+        console.error("Не удалось обработать уведомления администраторам");
+      });
       if (!deliveries.some(Boolean)) {
         await Bun.sleep(1000);
       }

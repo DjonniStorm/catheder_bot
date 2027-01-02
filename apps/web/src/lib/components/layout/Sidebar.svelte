@@ -23,6 +23,7 @@
     bots: Bot,
     sources: Radio,
     news: ClipboardList,
+    admins: Users,
   };
   const items = pages.map((item) => ({ ...item, icon: icons[item.id] }));
 </script>

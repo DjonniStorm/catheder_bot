@@ -77,6 +77,31 @@ const migrations: Migration[] = [
       UPDATE chat_delivery SET automatic = 0 WHERE newsId IN (SELECT jobId FROM catalog_snapshots);
     `,
   },
+  {
+    version: 5,
+    name: "delivery-history-and-admin-alerts",
+    sql: `
+      ALTER TABLE delivery ADD COLUMN destination TEXT;
+      UPDATE delivery SET destination = NULLIF((SELECT chatId FROM bot_settings WHERE singleton = 1), '');
+      CREATE TABLE notification_admins (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+      CREATE TABLE admin_invites (code TEXT PRIMARY KEY, botId TEXT NOT NULL, expiresAt INTEGER NOT NULL);
+      CREATE TABLE delivery_alerts (jobId INTEGER NOT NULL, chatId TEXT NOT NULL,
+        attempt INTEGER NOT NULL, adminId TEXT NOT NULL, PRIMARY KEY (jobId, chatId, attempt, adminId));
+      CREATE TABLE uncertain_deliveries (jobId INTEGER NOT NULL, chatId TEXT NOT NULL,
+        attempt INTEGER NOT NULL, destination TEXT, PRIMARY KEY (jobId, chatId, attempt));
+      INSERT INTO uncertain_deliveries
+        SELECT id, '', attempts, destination FROM delivery WHERE state = 'uncertain'
+        UNION ALL SELECT newsId, chatId, attempts, chatId FROM chat_delivery WHERE state = 'uncertain';
+      CREATE TRIGGER record_uncertain_default AFTER UPDATE OF state ON delivery
+      WHEN NEW.state = 'uncertain' BEGIN
+        INSERT OR IGNORE INTO uncertain_deliveries VALUES (NEW.id, '', NEW.attempts, NEW.destination);
+      END;
+      CREATE TRIGGER record_uncertain_chat AFTER UPDATE OF state ON chat_delivery
+      WHEN NEW.state = 'uncertain' BEGIN
+        INSERT OR IGNORE INTO uncertain_deliveries VALUES (NEW.newsId, NEW.chatId, NEW.attempts, NEW.chatId);
+      END;
+    `,
+  },
 ];
 
 export class MigrationRunner {

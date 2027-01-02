@@ -216,6 +216,40 @@ const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: Pa
       },
     )
     .get("/queue", ({ botStore }) => ({ jobs: botStore.list() }))
+    .get("/queue/summary", () => ({ bots: bots.queueSummary() }))
+    .post(
+      "/queue/:id/cancel",
+      ({ params, request, status, botStore }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        return { cancelled: botStore.cancelPublication(params.id) };
+      },
+      {
+        params: t.Object({
+          id: t.Numeric({ minimum: 1, multipleOf: 1, maximum: Number.MAX_SAFE_INTEGER }),
+        }),
+      },
+    )
+    .get("/notification-admins", () => ({ admins: store.notificationAdmins() }))
+    .post("/notification-admins/invite", async ({ request, status }) => {
+      if (!hasPanelHeader(request)) {
+        return status(403, { error: "Запрос отклонён" });
+      }
+      const bot = bots.notificationBot();
+      if (bot === null) {
+        return status(409, { error: "Выберите активного бота для уведомлений" });
+      }
+      const url = await new TelegramBot(bot.store).adminLink(store.inviteAdmin(bot.id));
+      return url === null ? status(502, { error: "Не удалось получить ссылку бота" }) : { url };
+    })
+    .delete("/notification-admins/:id", ({ params, request, status }) => {
+      if (!hasPanelHeader(request)) {
+        return status(403, { error: "Запрос отклонён" });
+      }
+      store.removeNotificationAdmin(params.id);
+      return { removed: true };
+    })
     .post(
       "/queue/send",
       ({ body, request, status, botStore, botProfile }) => {

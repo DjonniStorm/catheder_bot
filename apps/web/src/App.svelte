@@ -7,6 +7,7 @@
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import Topbar from "$lib/components/layout/Topbar.svelte";
+  import Admins from "$lib/features/admins/Page.svelte";
   import Login from "$lib/features/auth/Login.svelte";
   import Bots from "$lib/features/bots/Page.svelte";
   import Chats from "$lib/features/chats/Page.svelte";
@@ -153,6 +154,7 @@
           {:else if page === "events"}<Events />
           {:else if page === "sources"}<Sources bots={bots.data ?? []} />
           {:else if page === "news"}<News />
+          {:else if page === "admins"}<Admins />
           {:else if page === "bots"}
             <Bots
               bots={bots.data ?? []}

@@ -3,13 +3,12 @@
   import { onMount } from "svelte";
   import { z } from "zod";
 
-  import type { PollState, QueueJob, TelegramSettings } from "@catheder/shared";
+  import type { PollState, QueueSummary, TelegramSettings } from "@catheder/shared";
 
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import HelpButton from "$lib/components/ui/HelpButton.svelte";
   import Tooltip from "$lib/components/ui/Tooltip.svelte";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
   import { Input } from "$lib/components/ui/input";
@@ -17,7 +16,7 @@
 
   import { Resource } from "../resource.svelte";
 
-  const queue = new Resource<QueueJob[]>();
+  const queue = new Resource<QueueSummary[]>();
   const poll = new Resource<PollState>();
   const interval = new Resource<{ intervalMinutes: number | null }>();
   const settings = new Resource<TelegramSettings>();
@@ -39,7 +38,7 @@
   );
 
   const load = () => {
-    void queue.load(() => panelApi.queue());
+    void queue.load(() => panelApi.queueSummary());
     void poll.load(() => panelApi.poll());
     void interval.load(() => panelApi.pollInterval());
     void settings.load(() => panelApi.settings());
@@ -82,22 +81,13 @@
       await panelApi.checkPoll().promise;
       checkMessage = "Проверка запущена";
       await poll.load(() => panelApi.poll());
-      await queue.load(() => panelApi.queue());
+      await queue.load(() => panelApi.queueSummary());
     } catch {
       checkMessage = "Не удалось проверить сайт. Повтори попытку позже.";
     } finally {
       checking = false;
     }
   };
-
-  const statusLabel = (job: QueueJob) =>
-    ({
-      pending: "Ожидает",
-      sending: "Отправляется",
-      sent: "Отправлено",
-      failed: "Ошибка",
-      uncertain: "Не подтверждено",
-    })[job.state];
 </script>
 
 <section class="poll-panel">
@@ -194,7 +184,6 @@
     <li>Нажми «Повторить» в строке или отметь несколько строк и нажми «Повторить выбранные».</li>
     <li>Подтверди повтор, если новость уже могла появиться в Telegram.</li>
   </ol>
-  <p class="mt-3">Чтобы очередь отправляла новости, включи автопубликацию в настройках Telegram.</p>
   <div class="queue-actions">
     <Button variant="outline" onclick={() => retryHelp?.close()}>Закрыть</Button>
     <Button href="#queue" onclick={() => retryHelp?.close()}>Открыть очередь</Button>
@@ -209,7 +198,7 @@
         loading={false}
         error={queue.error}
         onRetry={() => {
-          void queue.load(() => panelApi.queue());
+          void queue.load(() => panelApi.queueSummary());
         }}
       />
     {:else if !queue.data?.length}
@@ -223,26 +212,17 @@
       <div class="queue-table-wrap">
         <table class="queue-table">
           <thead>
-            <tr>
-              <th>Новость</th><th>Получатель</th><th>Статус</th><th>Попытки</th><th>Повтор</th>
-            </tr>
+            <tr><th>Бот</th><th>Ожидают</th><th>Ошибки</th><th>Не подтверждено</th></tr>
           </thead>
           <tbody>
-            {#each queue.data as job (job.id + ":" + (job.chatId ?? "default"))}
+            {#each queue.data as bot (bot.id)}
               <tr>
-                <td class="news-title" data-label="Новость">
-                  <a href={job.url} target="_blank" rel="noreferrer">{job.title}</a>
+                <td data-label="Бот">
+                  <a href={`#queue?${new URLSearchParams({ bot: bot.id })}`}>{bot.name}</a>
                 </td>
-                <td data-label="Получатель">{job.chatId ?? "Основной канал"}</td>
-                <td data-label="Статус">
-                  <Badge variant={job.state === "failed" ? "destructive" : "secondary"}>
-                    {statusLabel(job)}
-                  </Badge>{#if job.error}<span class="error-copy">{job.error}</span>{/if}
-                </td>
-                <td class="number-cell" data-label="Попытки">{job.attempts}</td>
-                <td data-label="Повтор">
-                  {job.retryAt > 0 ? new Date(job.retryAt).toLocaleString("ru-RU") : "—"}
-                </td>
+                <td data-label="Ожидают">{bot.waiting}</td>
+                <td data-label="Ошибки">{bot.failed}</td>
+                <td data-label="Не подтверждено">{bot.uncertain}</td>
               </tr>
             {/each}
           </tbody>
@@ -256,6 +236,7 @@
   <a href="#bots">Боты</a>
   <a href="#sources">Источники</a>
   <a href="#news">Новости</a>
+  <a href="#admins">Подключение админов</a>
   <p>{settings.data?.enabled ? "Автопубликация включена" : "Автопубликация выключена"}</p>
   {#if settings.error}<span class="error-copy">
       Не удалось загрузить настройки публикации.

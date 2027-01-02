@@ -78,9 +78,13 @@ const createWebhooks = (options: WebhookOptions) =>
       if (options.secret === "" || token !== options.secret) {
         return status(401, { error: "Запрос отклонён" });
       }
-      const selected = options.bots.get(params.botId ?? defaultBotId);
+      const botId = params.botId ?? defaultBotId;
+      const selected = options.bots.get(botId);
       const accepted =
-        selected?.profile.active === true && (await new TelegramBot(selected.store).handle(body));
+        selected?.profile.active === true &&
+        (await new TelegramBot(selected.store, fetch, (code, admin) =>
+          options.bots.bindAdmin(botId, code, admin),
+        ).handle(body));
       return { accepted };
     });
 

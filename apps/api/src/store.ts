@@ -7,9 +7,11 @@ import type {
   News,
   NewsDistribution,
   NewsFilters,
+  NotificationAdmin,
   PollState,
   PollStatus,
   QueueJob,
+  QueueSummary,
   TelegramChat,
   TelegramChatStatus,
   TelegramChatType,
@@ -361,7 +363,9 @@ export class Store {
   }
 
   private enqueueNews(news: News): void {
-    this.db.query("INSERT INTO delivery(id) VALUES (?)").run(news.id);
+    this.db
+      .query("INSERT INTO delivery(id, destination) VALUES (?, NULLIF(?, ''))")
+      .run(news.id, this.getSettings().chatId);
     const subscriptions = this.db
       .query<{ chatId: string; filters: string }, []>(
         "SELECT chatId, filters FROM chat_subscriptions WHERE enabled = 1",
@@ -467,15 +471,115 @@ export class Store {
     return this.db
       .query<QueueJob, []>(
         `
-      SELECT n.id AS id, n.url, n.title, n.publishedAt, NULL AS chatId, NULL AS chatTitle, d.state, d.attempts, d.retryAt, d.messageId, d.error
+      SELECT n.id AS id, n.url, n.title, n.publishedAt, NULL AS chatId, NULL AS chatTitle, d.destination, d.state, d.attempts, d.retryAt, d.messageId, d.error
       FROM delivery d JOIN news n USING(id)
       UNION ALL
-      SELECT n.id AS id, n.url, n.title, n.publishedAt, d.chatId, COALESCE(c.title, c.username) AS chatTitle, d.state, d.attempts, d.retryAt, d.messageId, d.error
+      SELECT n.id AS id, n.url, n.title, n.publishedAt, d.chatId, COALESCE(c.title, c.username) AS chatTitle, d.chatId AS destination, d.state, d.attempts, d.retryAt, d.messageId, d.error
       FROM chat_delivery d JOIN news n ON n.id = d.newsId JOIN chats c ON c.id = d.chatId
-      ORDER BY id DESC LIMIT 100
+      ORDER BY publishedAt DESC, id DESC
     `,
       )
       .all();
+  }
+
+  queueCounts(): Omit<QueueSummary, "id" | "name"> {
+    return (
+      this.db
+        .query<Omit<QueueSummary, "id" | "name">, []>(
+          `
+      SELECT COUNT(*) FILTER (WHERE state IN ('pending', 'sending')) AS waiting,
+        COUNT(*) FILTER (WHERE state = 'failed') AS failed,
+        COUNT(*) FILTER (WHERE state = 'uncertain') AS uncertain
+      FROM (SELECT state FROM delivery UNION ALL SELECT state FROM chat_delivery)
+    `,
+        )
+        .get() ?? { waiting: 0, failed: 0, uncertain: 0 }
+    );
+  }
+
+  cancelPublication(id: number): number {
+    return this.db
+      .transaction(() => {
+        const defaults = this.db
+          .query(
+            "UPDATE delivery SET state = 'cancelled', retryAt = 0, error = NULL WHERE id = ? AND state = 'pending'",
+          )
+          .run(id);
+        const chats = this.db
+          .query(
+            "UPDATE chat_delivery SET state = 'cancelled', retryAt = 0, error = NULL WHERE newsId = ? AND state = 'pending'",
+          )
+          .run(id);
+        return defaults.changes + chats.changes;
+      })
+      .immediate();
+  }
+
+  notificationAdmins(): NotificationAdmin[] {
+    return this.db
+      .query<NotificationAdmin, []>("SELECT id, name FROM notification_admins ORDER BY name")
+      .all();
+  }
+
+  removeNotificationAdmin(id: string): void {
+    this.db.query("DELETE FROM notification_admins WHERE id = ?").run(id);
+  }
+
+  inviteAdmin(botId: string): string {
+    const code = crypto.randomUUID();
+    const now = Date.now();
+    this.db.query("DELETE FROM admin_invites WHERE expiresAt <= ?").run(now);
+    this.db.query("INSERT INTO admin_invites VALUES (?, ?, ?)").run(code, botId, now + 15 * 60_000);
+    return code;
+  }
+
+  bindNotificationAdmin(botId: string, code: string, admin: NotificationAdmin): boolean {
+    return this.db
+      .transaction(() => {
+        const invite = this.db
+          .query("DELETE FROM admin_invites WHERE code = ? AND botId = ? AND expiresAt > ?")
+          .run(code, botId, Date.now());
+        if (invite.changes === 0) {
+          return false;
+        }
+        this.db
+          .query("INSERT OR REPLACE INTO notification_admins VALUES (?, ?)")
+          .run(admin.id, admin.name);
+        return true;
+      })
+      .immediate();
+  }
+
+  unreportedDeliveries(
+    adminId: string,
+  ): Pick<QueueJob, "id" | "chatId" | "attempts" | "destination" | "title" | "chatTitle">[] {
+    return this.db
+      .query<
+        Pick<QueueJob, "id" | "chatId" | "attempts" | "destination" | "title" | "chatTitle">,
+        [string]
+      >(
+        `
+      SELECT u.jobId AS id, NULLIF(u.chatId, '') AS chatId, u.attempt AS attempts, u.destination, n.title,
+        COALESCE(c.title, c.username) AS chatTitle
+      FROM uncertain_deliveries u JOIN news n ON n.id = u.jobId
+      LEFT JOIN chats c ON c.id = u.destination
+      WHERE NOT EXISTS (SELECT 1 FROM delivery_alerts a WHERE a.jobId = u.jobId
+        AND a.chatId = u.chatId AND a.attempt = u.attempt AND a.adminId = ?)
+      ORDER BY u.rowid LIMIT 5
+    `,
+      )
+      .all(adminId);
+  }
+
+  reserveDeliveryAlert(
+    job: Pick<QueueJob, "id" | "chatId" | "attempts">,
+    adminId: string,
+  ): boolean {
+    return (
+      this.db
+        .query("INSERT OR IGNORE INTO delivery_alerts VALUES (?, ?, ?, ?)")
+        .run(job.id, job.chatId ?? "", job.attempts, adminId).changes === 1
+    );
   }
 
   queueForChat(
@@ -521,8 +625,8 @@ export class Store {
   ): number {
     return this.db.transaction(() => {
       const state = confirmDuplicate
-        ? "state IN ('pending', 'failed', 'uncertain', 'sent')"
-        : "state IN ('pending', 'failed')";
+        ? "state IN ('pending', 'failed', 'uncertain', 'sent', 'cancelled')"
+        : "state IN ('pending', 'failed', 'cancelled')";
       if (targets === null) {
         const defaults = this.db
           .query(
@@ -796,26 +900,27 @@ export class Store {
           .run(chatJob.id, chatJob.chatId);
         return { ...chatJob, attempts: chatJob.attempts + 1 };
       }
+      if (defaultChatId === null) {
+        return null;
+      }
       const job = this.db
-        .query<Job, []>(
+        .query<Job, [string, number]>(
           `
-        SELECT n.*, d.state, d.attempts, d.retryAt, d.messageId, d.error
-        FROM delivery d JOIN news n USING(id) WHERE d.state IN ('pending', 'sending')
-        ORDER BY d.id LIMIT 1
+        SELECT n.*, d.state, d.attempts, d.retryAt, d.messageId, d.error, COALESCE(d.destination, ?) AS destination
+        FROM delivery d JOIN news n USING(id) WHERE d.state = 'pending' AND d.retryAt <= ?
+        ORDER BY d.id
       `,
         )
-        .get();
-      if (
-        job?.state !== "pending" ||
-        job.retryAt > now ||
-        defaultChatId === null ||
-        this.chatBlock(defaultChatId) !== null
-      ) {
+        .all(defaultChatId, now)
+        .find(({ destination }) => this.chatBlock(destination ?? defaultChatId) === null);
+      if (job === undefined) {
         return null;
       }
       this.db
-        .query("UPDATE delivery SET state = 'sending', attempts = attempts + 1 WHERE id = ?")
-        .run(job.id);
+        .query(
+          "UPDATE delivery SET state = 'sending', attempts = attempts + 1, destination = NULLIF(?, '') WHERE id = ?",
+        )
+        .run(job.destination ?? defaultChatId, job.id);
       return { ...job, attempts: job.attempts + 1, chatId: null };
     });
     return claimNext.immediate();

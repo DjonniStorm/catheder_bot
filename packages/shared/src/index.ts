@@ -24,16 +24,30 @@ export interface NewsDistribution {
   excluded: { chat: string; reason: string }[];
 }
 
-export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncertain";
+export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncertain" | "cancelled";
 
 export interface QueueJob extends Omit<News, "text"> {
   chatId: string | null;
   chatTitle?: string | null;
+  destination?: string | null;
   state: DeliveryState;
   attempts: number;
   retryAt: number;
   messageId: number | null;
   error: string | null;
+}
+
+export interface QueueSummary {
+  id: string;
+  name: string;
+  waiting: number;
+  failed: number;
+  uncertain: number;
+}
+
+export interface NotificationAdmin {
+  id: string;
+  name: string;
 }
 
 export interface PollStatus {

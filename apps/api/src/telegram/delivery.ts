@@ -1,3 +1,5 @@
+import { match } from "ts-pattern";
+
 import type { News } from "@catheder/shared";
 
 import type { Settings, Store } from "../store";
@@ -53,36 +55,50 @@ const getMessageId = (body: unknown): number | null => {
   return typeof messageId === "number" && Number.isSafeInteger(messageId) ? messageId : null;
 };
 
-export const sendMessage: SendMessage = async (settings, text, richHtml) => {
-  try {
-    const method = richHtml === undefined ? "sendMessage" : "sendRichMessage";
-    const content = richHtml === undefined ? { text } : { rich_message: { html: richHtml } };
-    const response = await fetch(`https://api.telegram.org/bot${settings.token}/${method}`, {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(15_000),
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ chat_id: settings.chatId, ...content }),
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (response.status === 429 || response.status >= 500) {
-      return {
-        kind: "retry",
-        error: telegramError(response.status, body, settings.token),
-        delayMs: retryDelay(body),
-      };
+export class TelegramTransport {
+  constructor(
+    private readonly request: (url: string, init: RequestInit) => Promise<Response> = fetch,
+  ) {}
+
+  readonly send: SendMessage = async (settings, text, richHtml) => {
+    try {
+      const method = richHtml === undefined ? "sendMessage" : "sendRichMessage";
+      const content = richHtml === undefined ? { text } : { rich_message: { html: richHtml } };
+      const response = await this.request(
+        `https://api.telegram.org/bot${settings.token}/${method}`,
+        {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(15_000),
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ chat_id: settings.chatId, ...content }),
+        },
+      );
+      const body: unknown = await response.json().catch(() => null);
+      if (response.status === 429) {
+        return {
+          kind: "retry",
+          error: telegramError(response.status, body, settings.token),
+          delayMs: retryDelay(body),
+        };
+      }
+      if (response.status >= 500) {
+        return { kind: "uncertain", error: telegramError(response.status, body, settings.token) };
+      }
+      if (!response.ok) {
+        return { kind: "failed", error: telegramError(response.status, body, settings.token) };
+      }
+      const messageId = getMessageId(body);
+      return messageId === null
+        ? { kind: "uncertain", error: "Telegram не подтвердил ID сообщения" }
+        : { kind: "sent", messageId };
+    } catch {
+      return { kind: "uncertain", error: "Подтверждение Telegram не получено" };
     }
-    if (!response.ok) {
-      return { kind: "failed", error: telegramError(response.status, body, settings.token) };
-    }
-    const messageId = getMessageId(body);
-    return messageId === null
-      ? { kind: "uncertain", error: "Telegram не подтвердил ID сообщения" }
-      : { kind: "sent", messageId };
-  } catch {
-    return { kind: "uncertain", error: "Подтверждение Telegram не получено" };
-  }
-};
+  };
+}
+
+export const sendMessage = new TelegramTransport().send;
 
 export const formatNews = (news: News): string => {
   const heading = news.publishedAt === null ? news.title : `${news.title}\n${news.publishedAt}`;
@@ -129,12 +145,12 @@ export const deliverNext = async (
   if (job === null) {
     return false;
   }
-  const targetSettings = job.chatId === null ? settings : { ...settings, chatId: job.chatId };
+  const targetSettings = { ...settings, chatId: job.chatId ?? job.destination ?? settings.chatId };
   const result = await send(
     targetSettings,
     formatNews(job),
     settings.richNews === true ? formatRichNews(job) : undefined,
-  );
+  ).catch(() => ({ kind: "uncertain" as const, error: "Подтверждение Telegram не получено" }));
   const finish = (outcome: DeliveryOutcome): void => {
     if (job.chatId === null) {
       store.finish(job.id, outcome);
@@ -142,31 +158,21 @@ export const deliverNext = async (
       store.finishChatDelivery(job.id, job.chatId, outcome);
     }
   };
-  if (result.kind === "sent") {
-    const outcome = {
-      state: "sent" as const,
-      messageId: result.messageId,
+  const outcome = match(result)
+    .returnType<DeliveryOutcome>()
+    .with({ kind: "sent" }, ({ messageId }) => ({
+      state: "sent",
+      messageId,
       retryAt: 0,
       error: null,
-    };
-    finish(outcome);
-  } else if (result.kind === "retry") {
-    const wait = Math.max(result.delayMs, Math.min(900_000, 30_000 * 2 ** (job.attempts - 1)));
-    const outcome = {
+    }))
+    .with({ kind: "retry" }, ({ delayMs, error }) => ({
       state: "pending",
-      retryAt: now + wait,
+      retryAt: now + Math.max(delayMs, Math.min(900_000, 30_000 * 2 ** (job.attempts - 1))),
       messageId: null,
-      error: result.error,
-    } as const;
-    finish(outcome);
-  } else {
-    const outcome = {
-      state: result.kind,
-      retryAt: 0,
-      messageId: null,
-      error: result.error,
-    } as const;
-    finish(outcome);
-  }
+      error,
+    }))
+    .otherwise(({ kind, error }) => ({ state: kind, retryAt: 0, messageId: null, error }));
+  finish(outcome);
   return true;
 };

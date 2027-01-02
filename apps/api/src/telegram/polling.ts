@@ -1,3 +1,5 @@
+import type { NotificationAdmin } from "@catheder/shared";
+
 import type { Store } from "../store";
 import { TelegramBot } from "./bot";
 import { isRecord } from "./updates";
@@ -11,8 +13,9 @@ export class TelegramPolling {
   constructor(
     private readonly store: Store,
     private readonly isActive: () => boolean = () => true,
+    bindAdmin?: (code: string, admin: NotificationAdmin) => boolean,
   ) {
-    this.bot = new TelegramBot(store);
+    this.bot = new TelegramBot(store, fetch, bindAdmin);
   }
 
   stop(): void {

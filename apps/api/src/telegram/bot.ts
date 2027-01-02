@@ -1,6 +1,6 @@
 import { match } from "ts-pattern";
 
-import type { TelegramChat } from "@catheder/shared";
+import type { NotificationAdmin, TelegramChat } from "@catheder/shared";
 
 import type { Store } from "../store";
 import { ChatControls } from "./chat-controls";
@@ -31,6 +31,7 @@ export class TelegramBot {
   constructor(
     private readonly store: Store,
     private readonly transport: (url: string, init: RequestInit) => Promise<Response> = fetch,
+    private readonly bindAdmin: (code: string, admin: NotificationAdmin) => boolean = () => false,
   ) {
     this.updates = new TelegramUpdateService(store);
   }
@@ -143,6 +144,10 @@ export class TelegramBot {
     }: { userId: string; action: string; argument: string; message: unknown },
     acknowledge: () => Promise<void>,
   ): Promise<boolean> {
+    if (action === "start" && argument.startsWith("admin_")) {
+      await this.replyToAdminInvite(chat.id, userId, argument, message);
+      return true;
+    }
     if (await controls.sharedUser(userId, chat.id, record(message, "users_shared"))) {
       return true;
     }
@@ -152,6 +157,28 @@ export class TelegramBot {
       return true;
     }
     return controls.handlePrivate(userId, chat.id, action, argument);
+  }
+
+  private async replyToAdminInvite(
+    chatId: string,
+    userId: string,
+    argument: string,
+    message: unknown,
+  ): Promise<void> {
+    const user = record(message, "from");
+    const name = [stringValue(user, "first_name"), stringValue(user, "last_name")]
+      .filter(Boolean)
+      .join(" ");
+    const bound = this.bindAdmin(argument.slice("admin_".length), {
+      id: userId,
+      name: name || "Администратор",
+    });
+    await this.request(this.store.getSettings().token.trim(), "sendMessage", {
+      chat_id: chatId,
+      text: bound
+        ? "Аккаунт подключён. Сюда будут приходить уведомления о доставке."
+        : "Ссылка недействительна. Создайте новую в панели.",
+    });
   }
 
   private async acknowledge(token: string, callback: unknown): Promise<void> {
@@ -169,6 +196,11 @@ export class TelegramBot {
   async addGroupLink(): Promise<string | null> {
     const token = this.store.getSettings().token.trim();
     return token === "" ? null : this.groupLink(token);
+  }
+
+  async adminLink(code: string): Promise<string | null> {
+    const link = await this.addGroupLink();
+    return link === null ? null : link.replace("?startgroup=true", `?start=admin_${code}`);
   }
 
   private async groupLink(token: string): Promise<string | null> {

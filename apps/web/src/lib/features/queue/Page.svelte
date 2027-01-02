@@ -1,446 +1,375 @@
 <script lang="ts">
-  import { Ellipsis } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
-  import type { PollState, QueueJob } from "@catheder/shared";
+  import type { QueueJob } from "@catheder/shared";
 
   import { panelApi } from "$lib/api/panel";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import PageHeading from "$lib/components/layout/PageHeading.svelte";
   import HelpButton from "$lib/components/ui/HelpButton.svelte";
-  import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
-  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
+  import * as Dialog from "$lib/components/ui/dialog";
   import { Input } from "$lib/components/ui/input";
-  import { formatPollTime } from "$lib/poll-time";
+  import * as Table from "$lib/components/ui/table";
 
   import { Resource } from "../resource.svelte";
+  import PublicationRow from "./PublicationRow.svelte";
   import SendToChat from "./SendToChat.svelte";
-  import { type QueueFilters, QueueTable, queueRecipient } from "./queue-table";
+  import {
+    type QueueFilters,
+    QueueTable,
+    deliveryLabels,
+    groupPublications,
+    isHistory,
+  } from "./queue-table";
+
+  interface Target {
+    id: number;
+    chatId: string | null;
+  }
+  type Confirmation = { kind: "retry"; targets: Target[] } | { kind: "cancel"; id: number };
 
   const queue = new Resource<QueueJob[]>();
-  const poll = new Resource<PollState>();
   const queueTable = new QueueTable();
   let filters = $state<QueueFilters>({ title: "", recipient: "", status: "" });
+  let history = $state(new URLSearchParams(location.hash.split("?")[1]).get("tab") === "history");
   let page = $state(0);
-  let checking = $state(false);
-  let queueHelp = $state<HTMLDialogElement>();
-  let message = $state("");
-  let selected = $state(new SvelteSet<string>());
-  let retrying = $state(false);
-  let confirmation = $state<{ targets: { id: number; chatId: string | null }[] } | null>(null);
-  let retryDialog = $state<HTMLDialogElement>();
+  let busy = $state(false);
+  let feedback = $state("");
+  let helpOpen = $state(false);
+  let confirmation = $state<Confirmation | null>(null);
   let sendNews = $state<QueueJob | null>(null);
-
-  const jobKey = (job: Pick<QueueJob, "id" | "chatId">) => JSON.stringify([job.id, job.chatId]);
-  const canRetry = (job: QueueJob) => job.state !== "sending";
-  const retryable = $derived((queue.data ?? []).filter(canRetry));
-  const view = $derived(queueTable.view(queue.data ?? [], filters, page));
-  const pageRetryable = $derived(view.jobs.filter(canRetry));
-  const pageSelected = $derived(
-    pageRetryable.length > 0 && pageRetryable.every((job) => selected.has(jobKey(job))),
+  const selected = new SvelteSet<number>();
+  const snapshot = $derived(queue.data ?? []);
+  const publications = $derived(
+    history
+      ? groupPublications(snapshot.filter(isHistory))
+      : groupPublications(snapshot).filter(({ jobs }) => jobs.some((job) => !isHistory(job))),
   );
-  const selectedJobs = $derived(retryable.filter((job) => selected.has(jobKey(job))));
-  const hasFailed = $derived(retryable.some((job) => job.state === "failed"));
+  const view = $derived(queueTable.view(publications, filters, page));
+  const selectedJobs = $derived(
+    snapshot.filter(
+      (job) => selected.has(job.id) && isHistory(job) === history && job.state !== "sending",
+    ),
+  );
+  const load = () => queue.load(() => panelApi.queue());
 
-  const toggleJob = (job: QueueJob) => {
-    const next = new SvelteSet(selected);
-    const key = jobKey(job);
-    if (next.has(key)) {
-      next.delete(key);
-    } else {
-      next.add(key);
-    }
-    selected = next;
-  };
-
-  const toggleAll = () => {
-    const next = new SvelteSet(selected);
-    for (const job of pageRetryable) {
-      if (pageSelected) {
-        next.delete(jobKey(job));
-      } else {
-        next.add(jobKey(job));
+  onMount(() => {
+    void load();
+    const timer = setInterval(() => {
+      if (!busy) {
+        void load();
       }
-    }
-    selected = next;
-  };
+    }, 5000);
+    return () => {
+      clearInterval(timer);
+      queue.dispose();
+    };
+  });
 
-  const resetSelection = () => {
+  const setHistory = (next: boolean): void => {
+    history = next;
     page = 0;
-    selected = new SvelteSet();
+    selected.clear();
+    filters.status = "";
+    const params = new URLSearchParams(location.hash.split("?")[1]);
+    if (next) {
+      params.set("tab", "history");
+    } else {
+      params.delete("tab");
+    }
+    const query = params.toString();
+    window.history.replaceState(null, "", "#queue" + (query === "" ? "" : "?" + query));
   };
 
-  const clearFilters = () => {
-    filters = { title: "", recipient: "", status: "" };
-    resetSelection();
-  };
-
-  const runRetry = async (
-    body:
-      | { allFailed: true }
-      | { targets: { id: number; chatId: string | null }[]; confirmDuplicate?: boolean },
-  ) => {
-    retrying = true;
-    message = "";
+  const run = async (action: () => Promise<string>): Promise<void> => {
+    if (busy) {
+      return;
+    }
+    busy = true;
+    feedback = "";
     try {
-      const { retried } = await panelApi.retryQueue(body).promise;
-      selected = new SvelteSet();
-      message = `Возвращено в очередь: ${String(retried)}`;
-      await queue.load(() => panelApi.queue());
+      feedback = await action();
+      selected.clear();
+      await load();
     } catch {
-      message = "Не удалось повторить отправку. Обнови очередь перед новой попыткой.";
+      feedback = "Не удалось изменить очередь. Обновите список перед повтором.";
     } finally {
-      retrying = false;
+      busy = false;
     }
   };
 
-  const requestRetry = (jobs: QueueJob[]) => {
+  const retry = (targets: Target[], confirmDuplicate = false): void => {
+    void run(async () => {
+      let retried = 0;
+      for (let offset = 0; offset < targets.length; offset += 100) {
+        const batch = await panelApi.retryQueue({
+          targets: targets.slice(offset, offset + 100),
+          confirmDuplicate,
+        }).promise;
+        retried += batch.retried;
+      }
+      return `Возвращено в очередь: ${retried}`;
+    });
+  };
+
+  const requestRetry = (jobs: QueueJob[]): void => {
     const targets = jobs.map(({ id, chatId }) => ({ id, chatId }));
     if (targets.length === 0) {
       return;
     }
-    if (jobs.some((job) => job.state === "uncertain" || job.state === "sent")) {
-      confirmation = { targets };
-      retryDialog?.showModal();
-      return;
-    }
-    void runRetry({ targets });
-  };
-
-  const load = () => {
-    void queue.load(() => panelApi.queue());
-    void poll.load(() => panelApi.poll());
-  };
-
-  onMount(() => {
-    load();
-    return () => {
-      queue.dispose();
-      poll.dispose();
-    };
-  });
-
-  const checkSite = async () => {
-    checking = true;
-    message = "";
-    try {
-      await panelApi.checkPoll().promise;
-      message = "Проверка сайта запущена";
-      load();
-    } catch {
-      message = "Не удалось проверить сайт. Повтори попытку позже.";
-    } finally {
-      checking = false;
+    if (jobs.some(({ state }) => state === "uncertain" || state === "sent")) {
+      confirmation = { kind: "retry", targets };
+    } else {
+      retry(targets);
     }
   };
 
-  const statuses: Record<QueueJob["state"], string> = {
-    pending: "Ожидает",
-    sending: "Отправляется",
-    sent: "Отправлено",
-    failed: "Ошибка",
-    uncertain: "Не подтверждено",
+  const confirm = (): void => {
+    const action = confirmation;
+    confirmation = null;
+    if (action?.kind === "retry") {
+      retry(action.targets, true);
+    } else if (action?.kind === "cancel") {
+      void run(async () => {
+        const { cancelled } = await panelApi.cancelPublication(action.id).promise;
+        return `Отменено отправок: ${cancelled}`;
+      });
+    }
+  };
+
+  const resetPage = (): void => {
+    page = 0;
+    selected.clear();
   };
 </script>
 
-<PageHeading
-  title="Очередь публикаций"
-  description="Следите за доставкой новостей и проверяйте источник вручную."
->
+<PageHeading title="Очередь публикаций" description="Статус доставки по публикациям и чатам.">
   {#snippet help()}
-    <HelpButton label="Как работает очередь" onclick={() => queueHelp?.showModal()} />
-  {/snippet}
-  {#snippet actions()}
-    <Button class="h-11" disabled={checking} onclick={checkSite}>
-      {checking ? "Проверяю сайт…" : "Проверить сайт"}
-    </Button>
+    <HelpButton
+      label="Как работает очередь"
+      onclick={() => {
+        helpOpen = true;
+      }}
+    />
   {/snippet}
 </PageHeading>
 
 <Card.Root class="queue-surface queue-page-surface">
-  <Card.Content>
-    <div class="queue-actions" role="group" aria-label="Фильтры очереди">
-      <label class="flex min-w-48 flex-col gap-1 text-sm">
-        Новость
-        <Input
-          type="search"
-          placeholder="Поиск по названию"
-          bind:value={filters.title}
-          oninput={resetSelection}
-        />
+  <Card.Content class="grid gap-3">
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Раздел очереди">
+      <Button
+        variant={history ? "ghost" : "secondary"}
+        aria-pressed={!history}
+        onclick={() => setHistory(false)}
+      >
+        В работе
+      </Button>
+      <Button
+        variant={history ? "secondary" : "ghost"}
+        aria-pressed={history}
+        onclick={() => setHistory(true)}
+      >
+        История
+      </Button>
+    </div>
+    <div class="flex flex-wrap items-end gap-3" role="group" aria-label="Фильтры очереди">
+      <label class="grid gap-1 text-sm">
+        Публикация<Input type="search" bind:value={filters.title} oninput={resetPage} />
       </label>
-      <label class="flex min-w-44 flex-col gap-1 text-sm">
-        Получатель
-        <Input
-          type="search"
-          placeholder="Название чата"
-          bind:value={filters.recipient}
-          oninput={resetSelection}
-        />
+      <label class="grid gap-1 text-sm">
+        Чат<Input type="search" bind:value={filters.recipient} oninput={resetPage} />
       </label>
-      <label class="flex min-w-40 flex-col gap-1 text-sm">
+      <label class="grid gap-1 text-sm">
         Статус
         <select
-          class="h-8 rounded-lg border bg-background px-2 text-sm"
+          class="h-8 rounded-md border bg-background px-2"
           bind:value={filters.status}
-          onchange={resetSelection}
+          onchange={resetPage}
         >
           <option value="">Все статусы</option>
-          {#each Object.entries(statuses) as [value, label] (value)}
+          {#each Object.entries(deliveryLabels) as [value, label] (value)}
             <option {value}>{label}</option>
           {/each}
         </select>
       </label>
       <Button
-        variant="ghost"
-        size="sm"
-        class="self-end"
-        disabled={!filters.title && !filters.recipient && !filters.status}
-        onclick={clearFilters}
-      >
-        Сбросить фильтры
-      </Button>
-    </div>
-    <div class="queue-actions">
-      <Button
         variant="outline"
-        disabled={retrying || selectedJobs.length === 0}
+        disabled={busy || selectedJobs.length === 0 || selectedJobs.length > 100}
         onclick={() => requestRetry(selectedJobs)}
       >
         Повторить выбранные ({selectedJobs.length})
       </Button>
-      <Button
-        variant="outline"
-        disabled={retrying || !hasFailed}
-        onclick={() => void runRetry({ allFailed: true })}
-      >
-        Повторить все ошибки
-      </Button>
+      {#if !history}
+        <Button
+          variant="outline"
+          disabled={busy || !snapshot.some(({ state }) => state === "failed")}
+          onclick={() => {
+            void run(async () => {
+              const { retried } = await panelApi.retryQueue({ allFailed: true }).promise;
+              return `Возвращено в очередь: ${retried}`;
+            });
+          }}
+        >
+          Повторить все ошибки
+        </Button>
+      {/if}
     </div>
-    {#if message}<p class="action-message queue-action-message px-6" role="status">
-        {message}
+    {#if selectedJobs.length > 100}<p class="text-sm text-muted-foreground">
+        Выберите до 100 доставок за один повтор.
       </p>{/if}
-    {#if queue.error && queue.data !== null}
-      <p class="stale-note" role="status">
-        Не удалось обновить очередь. Показаны последние загруженные данные.
-      </p>
-    {/if}
-    <div class="queue-table-wrap">
-      <table class="queue-table">
-        <thead>
-          <tr>
-            <th class="queue-select">
-              <input
-                type="checkbox"
-                aria-label="Выбрать доступные для повтора на этой странице"
-                checked={pageSelected}
-                disabled={pageRetryable.length === 0 || retrying}
-                onchange={toggleAll}
+    {#if feedback}<p class="action-message" role="status">{feedback}</p>{/if}
+    {#if queue.data === null}
+      <LoadState
+        loading={queue.loading}
+        error={queue.error}
+        onRetry={() => {
+          void load();
+        }}
+      />
+    {:else}
+      {#if queue.error}<p class="stale-note" role="status">
+          Не удалось обновить очередь. Показаны последние данные.
+        </p>{/if}
+      <div class="queue-table-wrap">
+        <Table.Root>
+          <Table.Header>
+            <Table.Row>
+              <Table.Head>Публикация</Table.Head>
+              <Table.Head>Чаты</Table.Head>
+              <Table.Head>Доставка</Table.Head>
+              <Table.Head class="text-right">Действия</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each view.publications as publication (publication.id)}
+              <PublicationRow
+                {publication}
+                {busy}
+                onRetry={requestRetry}
+                onCancel={(id) => {
+                  confirmation = { kind: "cancel", id };
+                }}
+                onSend={(job) => {
+                  sendNews = job;
+                }}
+                checked={selected.has(publication.id)}
+                onToggle={() => {
+                  if (selected.has(publication.id)) {
+                    selected.delete(publication.id);
+                  } else {
+                    selected.add(publication.id);
+                  }
+                }}
               />
-            </th>
-            <th>Новость</th><th>Получатель</th><th>Статус</th><th>Попытки</th><th>Повтор</th><th>
-              Действие
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {#if queue.loading && queue.data === null}
-            <tr>
-              <td class="queue-state-cell" colspan="7">
-                <LoadState loading={true} error="" onRetry={load} />
-              </td>
-            </tr>
-          {:else if queue.error && queue.data === null}
-            <tr>
-              <td class="queue-state-cell" colspan="7">
-                <LoadState loading={false} error={queue.error} onRetry={load} />
-              </td>
-            </tr>
-          {:else if !queue.data?.length}
-            <tr>
-              <td class="queue-empty-cell" colspan="7">
-                <div class="queue-empty">
-                  <strong>В очереди нет новостей</strong>
-                  <p>Запусти проверку сайта. Новые записи появятся здесь.</p>
-                </div>
-              </td>
-            </tr>
-          {:else if view.count === 0}
-            <tr>
-              <td class="queue-empty-cell" colspan="7">
-                <div class="queue-empty">
-                  <strong>По этим фильтрам ничего не найдено</strong>
-                  <Button size="sm" variant="outline" onclick={clearFilters}>
-                    Сбросить фильтры
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          {:else}
-            {#each view.jobs as job (jobKey(job))}
-              <tr>
-                <td class="queue-select">
-                  {#if canRetry(job)}
-                    <input
-                      type="checkbox"
-                      aria-label={`Выбрать ${job.title}`}
-                      checked={selected.has(jobKey(job))}
-                      disabled={retrying}
-                      onchange={() => toggleJob(job)}
-                    />
-                  {/if}
-                </td>
-                <td class="news-title" data-label="Новость">
-                  <a href={job.url} target="_blank" rel="noreferrer">{job.title}</a>
-                </td>
-                <td data-label="Получатель">{queueRecipient(job)}</td>
-                <td data-label="Статус">
-                  <Badge variant={job.state === "failed" ? "destructive" : "secondary"}>
-                    {statuses[job.state]}
-                  </Badge>{#if job.error}<span class="error-copy">{job.error}</span>{/if}
-                </td>
-                <td class="number-cell" data-label="Попытки">{job.attempts}</td>
-                <td data-label="Повтор">
-                  {job.retryAt > 0 ? new Date(job.retryAt).toLocaleString("ru-RU") : "—"}
-                </td>
-                <td class="queue-row-action">
-                  <DropdownMenu.Root>
-                    <DropdownMenu.Trigger>
-                      {#snippet child({ props })}
-                        <Button
-                          {...props}
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Действия для новости «${job.title}»`}
-                        >
-                          <Ellipsis data-icon="inline-start" />
-                        </Button>
-                      {/snippet}
-                    </DropdownMenu.Trigger>
-                    <DropdownMenu.Content align="end" class="min-w-44">
-                      <DropdownMenu.Group>
-                        <DropdownMenu.Item
-                          onSelect={() => {
-                            sendNews = job;
-                          }}
-                        >
-                          Отправить в чат…
-                        </DropdownMenu.Item>
-                        <DropdownMenu.Item
-                          disabled={retrying || !canRetry(job)}
-                          onSelect={() => requestRetry([job])}
-                        >
-                          Повторить
-                        </DropdownMenu.Item>
-                      </DropdownMenu.Group>
-                    </DropdownMenu.Content>
-                  </DropdownMenu.Root>
-                </td>
-              </tr>
+            {:else}
+              <Table.Row>
+                <Table.Cell colspan={4} class="py-8 text-center text-muted-foreground">
+                  {history
+                    ? "В истории нет публикаций по выбранным фильтрам."
+                    : "Нет ожидающих или проблемных публикаций по выбранным фильтрам."}
+                </Table.Cell>
+              </Table.Row>
             {/each}
-          {/if}
-        </tbody>
-      </table>
-    </div>
-    {#if view.count > 0}
-      <nav class="queue-actions justify-between" aria-label="Страницы очереди">
-        <span class="text-sm text-muted-foreground">
-          Записи {view.first}–{view.last} из {view.count}
-        </span>
-        <div class="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={view.page === 0}
-            onclick={() => {
-              page = view.page - 1;
-            }}
-          >
-            Назад
-          </Button>
-          <span class="text-sm">{view.page + 1} из {view.pageCount}</span>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={view.page + 1 >= view.pageCount}
-            onclick={() => {
-              page = view.page + 1;
-            }}
-          >
-            Далее
-          </Button>
-        </div>
-      </nav>
+          </Table.Body>
+        </Table.Root>
+      </div>
+      {#if view.pageCount > 1}
+        <nav class="flex items-center justify-between gap-2" aria-label="Страницы очереди">
+          <span class="text-sm text-muted-foreground">
+            {view.first}–{view.last} из {view.count}
+          </span>
+          <div class="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={view.page === 0}
+              onclick={() => {
+                page = view.page - 1;
+              }}
+            >
+              Назад
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={view.page + 1 >= view.pageCount}
+              onclick={() => {
+                page = view.page + 1;
+              }}
+            >
+              Далее
+            </Button>
+          </div>
+        </nav>
+      {/if}
     {/if}
   </Card.Content>
 </Card.Root>
 
-{#if sendNews !== null}
+{#if sendNews}
   <SendToChat
     news={sendNews}
     onClose={() => {
       sendNews = null;
     }}
-    onQueued={(chatName) => {
-      message = `Поставлено в очередь для чата «${chatName}».`;
-      void queue.load(() => panelApi.queue());
+    onQueued={(chat) => {
+      feedback = `Поставлено в очередь для чата «${chat}».`;
+      void load();
     }}
   />
 {/if}
 
-<dialog
-  bind:this={retryDialog}
-  class="queue-confirm"
-  onclose={() => {
-    confirmation = null;
+<Dialog.Root bind:open={helpOpen}>
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>Как работает очередь</Dialog.Title>
+      <Dialog.Description>
+        Раскройте публикацию, затем чат. Там видны статус сообщения и действие «Повторить».
+      </Dialog.Description>
+    </Dialog.Header>
+    <p class="text-sm">
+      «Отменить оставшиеся» снимает ожидающие отправки. Доставленные сообщения остаются в Telegram.
+    </p>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root
+  open={confirmation !== null}
+  onOpenChange={(open) => {
+    if (!open) {
+      confirmation = null;
+    }
   }}
 >
-  <h2>Повторить отправку?</h2>
-  <p>
-    Среди выбранных есть отправленные или неподтверждённые публикации. В Telegram могут появиться
-    дубликаты.
-  </p>
-  <div class="queue-actions">
-    <Button variant="outline" onclick={() => retryDialog?.close()}>Отмена</Button>
-    <Button
-      onclick={() => {
-        const targets = confirmation?.targets;
-        retryDialog?.close();
-        if (targets) {
-          void runRetry({ targets, confirmDuplicate: true });
-        }
-      }}
-    >
-      Повторить
-    </Button>
-  </div>
-</dialog>
-
-<footer class="queue-footer">
-  <span>
-    Последний успех · {poll.data?.lastSuccessAt
-      ? formatPollTime(poll.data.lastSuccessAt)
-      : "ещё не было"}
-  </span>
-  <span>
-    Следующая проверка · {poll.data?.latest
-      ? formatPollTime(poll.data.latest.nextCheckAt)
-      : "нет данных"}
-  </span>
-  <span>API · {poll.error ? "ошибка" : poll.loading ? "загрузка" : "доступен"}</span>
-</footer>
-
-<dialog bind:this={queueHelp} class="queue-confirm" aria-labelledby="queue-help-title">
-  <h2 id="queue-help-title">Как работает очередь</h2>
-  <ul class="flex list-disc flex-col gap-2 pl-5 text-sm">
-    <li>«Проверить сайт» ищет новые новости.</li>
-    <li>В меню строки «Отправить в чат…» добавляет новость в очередь выбранного чата.</li>
-    <li>«Повторить» ставит отправку в очередь для прежнего получателя.</li>
-  </ul>
-  <div class="queue-actions">
-    <Button type="button" onclick={() => queueHelp?.close()}>Понятно</Button>
-  </div>
-</dialog>
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>
+        {confirmation?.kind === "cancel" ? "Отменить оставшиеся отправки?" : "Повторить отправку?"}
+      </Dialog.Title>
+      <Dialog.Description>
+        {confirmation?.kind === "cancel"
+          ? "Ожидающие задачи будут отменены. Уже отправленные сообщения и отправки в процессе останутся."
+          : "Telegram мог уже доставить сообщение. При повторе возможен дубликат."}
+      </Dialog.Description>
+    </Dialog.Header>
+    <Dialog.Footer>
+      <Button
+        variant="outline"
+        onclick={() => {
+          confirmation = null;
+        }}
+      >
+        Назад
+      </Button>
+      <Button
+        variant={confirmation?.kind === "cancel" ? "destructive" : "default"}
+        onclick={confirm}
+      >
+        Подтвердить
+      </Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>

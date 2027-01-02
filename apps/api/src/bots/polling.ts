@@ -21,6 +21,7 @@ export class BotPolling {
           const poller = new TelegramPolling(
             store,
             () => this.bots.get(id)?.profile.active === true,
+            (code, admin) => this.bots.bindAdmin(id, code, admin),
           );
           const done = poller.run().finally(() => {
             this.workers.delete(id);
