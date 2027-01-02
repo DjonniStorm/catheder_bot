@@ -20,6 +20,7 @@
     users: Users,
     events: Radio,
     settings: Settings,
+    bots: Bot,
   };
   const items = pages.map((item) => ({ ...item, icon: icons[item.id] }));
 </script>

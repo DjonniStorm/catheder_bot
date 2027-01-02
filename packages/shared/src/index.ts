@@ -37,6 +37,18 @@ export interface TelegramSettings {
   richNews: boolean;
 }
 
+export interface BotProfile {
+  id: string;
+  name: string;
+  active: boolean;
+  hidden: boolean;
+  notifiesAdmins: boolean;
+}
+
+export interface PanelBot extends BotProfile {
+  hasToken: boolean;
+}
+
 export type TelegramChatType = "private" | "group" | "supergroup" | "channel";
 export type TelegramChatStatus = "active" | "left" | "kicked";
 

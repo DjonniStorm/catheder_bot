@@ -8,7 +8,10 @@ export class TelegramPolling {
   private token = "";
   private offset = 0;
 
-  constructor(private readonly store: Store) {
+  constructor(
+    private readonly store: Store,
+    private readonly isActive: () => boolean = () => true,
+  ) {
     this.bot = new TelegramBot(store);
   }
 
@@ -17,7 +20,7 @@ export class TelegramPolling {
   }
 
   async run(): Promise<void> {
-    while (!this.shutdown.signal.aborted) {
+    while (!this.shutdown.signal.aborted && this.isActive()) {
       try {
         await this.poll();
       } catch {
@@ -40,7 +43,11 @@ export class TelegramPolling {
 
     const updates = await this.fetchUpdates(token);
     for (const update of updates) {
-      if (this.shutdown.signal.aborted || this.store.getSettings().token !== token) {
+      if (
+        this.shutdown.signal.aborted ||
+        !this.isActive() ||
+        this.store.getSettings().token !== token
+      ) {
         return;
       }
       const id: unknown = isRecord(update) ? update.update_id : null;

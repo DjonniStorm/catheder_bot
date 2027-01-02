@@ -2,12 +2,14 @@ import { timingSafeEqual } from "node:crypto";
 
 import { Elysia, t } from "elysia";
 
+import { type BotRegistry, defaultBotId } from "../bots/registry";
 import type { Store } from "../store";
 import { TelegramBot } from "../telegram/bot";
 
 interface WebhookOptions {
   store: Store;
   secret: string;
+  bots: BotRegistry;
 }
 
 const newsBody = t.Object({
@@ -31,9 +33,8 @@ const verifySecret = (request: Request, secret: string): boolean => {
   return secret !== "" && actual.length === expected.length && timingSafeEqual(actual, expected);
 };
 
-const createWebhooks = (options: WebhookOptions) => {
-  const bot = new TelegramBot(options.store);
-  return new Elysia()
+const createWebhooks = (options: WebhookOptions) =>
+  new Elysia()
     .get("/webhooks/poll/interval", ({ request, status }) => {
       if (!verifySecret(request, options.secret)) {
         return status(401, { error: "Запрос отклонён" });
@@ -46,7 +47,7 @@ const createWebhooks = (options: WebhookOptions) => {
         if (!verifySecret(request, options.secret)) {
           return status(401, { error: "Запрос отклонён" });
         }
-        return { inserted: options.store.receive(body) };
+        return { inserted: options.bots.receive(body) };
       },
       { body: newsBody },
     )
@@ -61,15 +62,16 @@ const createWebhooks = (options: WebhookOptions) => {
       },
       { body: pollBody },
     )
-    .post("/webhooks/telegram", async ({ body, request, status }) => {
+    .post("/webhooks/telegram/:botId?", async ({ body, request, status, params }) => {
       const token = request.headers.get("x-telegram-bot-api-secret-token");
       if (options.secret === "" || token !== options.secret) {
         return status(401, { error: "Запрос отклонён" });
       }
-      const accepted = await bot.handle(body);
+      const selected = options.bots.get(params.botId ?? defaultBotId);
+      const accepted =
+        selected?.profile.active === true && (await new TelegramBot(selected.store).handle(body));
       return { accepted };
     });
-};
 
 export const webhookRoutes = (options: WebhookOptions): ReturnType<typeof createWebhooks> =>
   createWebhooks(options);

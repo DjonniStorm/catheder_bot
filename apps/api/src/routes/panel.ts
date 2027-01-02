@@ -3,12 +3,14 @@ import { match } from "ts-pattern";
 
 import type { TelegramSettings } from "@catheder/shared";
 
+import { type BotRegistry, defaultBotId } from "../bots/registry";
 import type { PanelSessions } from "../panel-sessions";
 import type { Settings, Store } from "../store";
 import type { SendMessage } from "../telegram/delivery";
 
 interface PanelOptions {
   store: Store;
+  bots: BotRegistry;
   send: SendMessage;
   requestPoll: () => Promise<boolean>;
   sessions: PanelSessions;
@@ -31,6 +33,13 @@ const settingsBody = t.Object({
   richNews: t.Optional(t.Boolean()),
 });
 
+const mergeSettings = (current: Settings, body: typeof settingsBody.static): Settings => ({
+  token: body.clearToken === true ? "" : (body.token?.trim() ?? current.token),
+  chatId: body.chatId,
+  enabled: body.enabled,
+  richNews: body.richNews ?? current.richNews ?? false,
+});
+
 const filtersBody = t.Object({
   enabled: t.Boolean(),
   filters: t.Object({
@@ -42,7 +51,7 @@ const filtersBody = t.Object({
   }),
 });
 
-const createPanel = ({ store, send, requestPoll, sessions }: PanelOptions) =>
+const createPanel = ({ store, bots, send, requestPoll, sessions }: PanelOptions) =>
   new Elysia({ prefix: "/api" })
     .get("/session", ({ request, set }) => {
       set.headers["cache-control"] = "no-store";
@@ -85,14 +94,63 @@ const createPanel = ({ store, send, requestPoll, sessions }: PanelOptions) =>
       }
     })
     .get("/health", () => ({ status: "ok" as const }))
-    .get("/queue", () => ({ jobs: store.list() }))
+    .get("/bots", () => ({ bots: bots.list() }))
     .post(
-      "/queue/send",
+      "/bots",
       ({ body, request, status }) => {
         if (!hasPanelHeader(request)) {
           return status(403, { error: "Запрос отклонён" });
         }
-        return match(store.queueForChat(body.newsId, body.chatId))
+        return status(201, bots.create(body.name.trim()));
+      },
+      { body: t.Object({ name: t.String({ minLength: 1, maxLength: 100, pattern: "\\S" }) }) },
+    )
+    .put(
+      "/bots/:botId",
+      async ({ params, body, request, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        const { name, ...patch } = body;
+        const result = await bots.update(
+          params.botId,
+          name === undefined ? patch : { ...patch, name: name.trim() },
+          send,
+        );
+        if (result === "busy") {
+          return status(409, { error: "Бот ещё отправляет уведомления об отключении" });
+        }
+        return result ?? status(404, { error: "Бот не найден" });
+      },
+      {
+        body: t.Object(
+          {
+            name: t.Optional(t.String({ minLength: 1, maxLength: 100, pattern: "\\S" })),
+            hidden: t.Optional(t.Boolean()),
+            active: t.Optional(t.Boolean()),
+            notifiesAdmins: t.Optional(t.Boolean()),
+          },
+          { additionalProperties: false },
+        ),
+      },
+    )
+    .resolve(({ request, status }) => {
+      const selected = bots.get(request.headers.get("x-panel-bot") ?? defaultBotId);
+      return selected === null
+        ? status(404, { error: "Бот не найден" })
+        : { botStore: selected.store, botProfile: selected.profile };
+    })
+    .get("/queue", ({ botStore }) => ({ jobs: botStore.list() }))
+    .post(
+      "/queue/send",
+      ({ body, request, status, botStore, botProfile }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        if (!botProfile.active) {
+          return status(409, { error: "Бот отключён" });
+        }
+        return match(botStore.queueForChat(body.newsId, body.chatId))
           .with("queued", () => status(201, { queued: true }))
           .with("missing-news", () => status(404, { error: "Новость не найдена" }))
           .with("invalid-chat", () => status(422, { error: "Чат недоступен для отправки" }))
@@ -110,14 +168,17 @@ const createPanel = ({ store, send, requestPoll, sessions }: PanelOptions) =>
     )
     .post(
       "/queue/retry",
-      ({ body, request, status }) => {
+      ({ body, request, status, botStore, botProfile }) => {
         if (!hasPanelHeader(request)) {
           return status(403, { error: "Запрос отклонён" });
         }
+        if (!botProfile.active) {
+          return status(409, { error: "Бот отключён" });
+        }
         const retried =
           "allFailed" in body
-            ? store.retryDeliveries(null)
-            : store.retryDeliveries(body.targets, body.confirmDuplicate === true);
+            ? botStore.retryDeliveries(null)
+            : botStore.retryDeliveries(body.targets, body.confirmDuplicate === true);
         return { retried };
       },
       {
@@ -139,9 +200,9 @@ const createPanel = ({ store, send, requestPoll, sessions }: PanelOptions) =>
         ]),
       },
     )
-    .get("/chats", () => ({ chats: store.listChats() }))
-    .get("/users", () => ({ users: store.listUsers() }))
-    .get("/telegram/events", () => ({ events: store.listTelegramEvents() }))
+    .get("/chats", ({ botStore }) => ({ chats: botStore.listChats() }))
+    .get("/users", ({ botStore }) => ({ users: botStore.listUsers() }))
+    .get("/telegram/events", ({ botStore }) => ({ events: botStore.listTelegramEvents() }))
     .get("/poll", () => store.getPollStatus())
     .get("/poll/interval", () => ({ intervalMinutes: store.getPollInterval() }))
     .put(
@@ -155,49 +216,48 @@ const createPanel = ({ store, send, requestPoll, sessions }: PanelOptions) =>
       },
       { body: t.Object({ intervalMinutes: t.Integer({ minimum: 1, maximum: 1440 }) }) },
     )
-    .get("/settings", () => publicSettings(store.getSettings()))
+    .get("/settings", ({ botStore }) => publicSettings(botStore.getSettings()))
     .put(
       "/settings",
-      ({ body, request, status }) => {
+      ({ body, request, status, botStore, botProfile }) => {
         if (!hasPanelHeader(request)) {
           return status(403, { error: "Запрос отклонён" });
         }
-        const current = store.getSettings();
-        const token = body.clearToken === true ? "" : (body.token?.trim() ?? current.token);
-        if (body.enabled && (token === "" || body.chatId === "")) {
+        const settings = mergeSettings(botStore.getSettings(), body);
+        if (bots.tokenInUse(botProfile.id, settings.token)) {
+          return status(409, { error: "Этот Telegram-бот уже добавлен" });
+        }
+        if (settings.enabled && (settings.token === "" || settings.chatId === "")) {
           return status(400, { error: "Укажи канал и токен для автопубликации" });
         }
-        const settings = {
-          token,
-          chatId: body.chatId,
-          enabled: body.enabled,
-          richNews: body.richNews ?? current.richNews ?? false,
-        };
-        store.saveSettings(settings);
+        botStore.saveSettings(settings);
         return publicSettings(settings);
       },
       { body: settingsBody },
     )
     .put(
       "/chats/:chatId/subscription",
-      ({ params, body, request, status }) => {
+      ({ params, body, request, status, botStore }) => {
         if (!hasPanelHeader(request)) {
           return status(403, { error: "Запрос отклонён" });
         }
-        const chat = store.listChats().find((item) => item.id === params.chatId);
+        const chat = botStore.listChats().find((item) => item.id === params.chatId);
         if (chat === undefined) {
           return status(404, { error: "Чат не найден" });
         }
-        store.saveChatFilters(params.chatId, body.enabled, body.filters);
+        botStore.saveChatFilters(params.chatId, body.enabled, body.filters);
         return { enabled: body.enabled, filters: body.filters };
       },
       { body: filtersBody },
     )
-    .post("/telegram/test", async ({ request, status }) => {
+    .post("/telegram/test", async ({ request, status, botStore, botProfile }) => {
       if (!hasPanelHeader(request)) {
         return status(403, { error: "Запрос отклонён" });
       }
-      const settings = store.getSettings();
+      if (!botProfile.active) {
+        return status(409, { error: "Бот отключён" });
+      }
+      const settings = botStore.getSettings();
       if (settings.token === "" || settings.chatId === "") {
         return status(400, { error: "Сначала укажи канал и токен" });
       }

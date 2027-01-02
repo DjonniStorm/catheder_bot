@@ -253,6 +253,7 @@
 </Card.Root>
 
 <div class="home-footer">
+  <a href="#bots">Боты</a>
   <p>{settings.data?.enabled ? "Автопубликация включена" : "Автопубликация выключена"}</p>
   {#if settings.error}<span class="error-copy">
       Не удалось загрузить настройки публикации.

@@ -1,5 +1,6 @@
 import type {
   NewsFilters,
+  PanelBot,
   PollState,
   QueueJob,
   TelegramChat,
@@ -33,6 +34,34 @@ export class PanelApi {
       unwrapPanelResult(
         await this.client.api.session.logout.post(undefined, { fetch: { signal } }),
       ),
+    );
+  }
+
+  bots(): Task<PanelBot[]> {
+    return this.read(
+      "bots",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.bots.get({ fetch: { signal } })).bots,
+    );
+  }
+
+  createBot(name: string): Task<PanelBot> {
+    return panelRequests.run({ key: "create-bot", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(await this.client.api.bots.post({ name }, { fetch: { signal } })),
+    );
+  }
+
+  updateBot(
+    botId: string,
+    patch: Partial<Pick<PanelBot, "name" | "active" | "hidden" | "notifiesAdmins">>,
+  ): Task<{
+    bot: PanelBot;
+    notifications: { sent: number; failed: number };
+  }> {
+    return panelRequests.run(
+      { key: `update-bot:${botId}`, policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(await this.client.api.bots({ botId }).put(patch, { fetch: { signal } })),
     );
   }
 

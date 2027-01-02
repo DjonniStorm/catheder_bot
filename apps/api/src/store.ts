@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 
 import { isPublicationTarget } from "@catheder/shared";
 import type {
+  BotProfile,
   News,
   NewsFilters,
   PollState,
@@ -100,6 +101,17 @@ export class Store {
       singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
       intervalMinutes INTEGER NOT NULL CHECK (intervalMinutes BETWEEN 1 AND 1440)
     );
+    CREATE TABLE IF NOT EXISTS bot_profiles (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+      hidden INTEGER NOT NULL DEFAULT 0, notifiesAdmins INTEGER NOT NULL DEFAULT 0
+    );
+    INSERT OR IGNORE INTO bot_profiles(id, name) VALUES ('default', 'Новости кафедры');
+    CREATE UNIQUE INDEX IF NOT EXISTS bot_profiles_notification_sender
+      ON bot_profiles(notifiesAdmins) WHERE notifiesAdmins = 1;
+    CREATE TABLE IF NOT EXISTS bot_news_fanout (
+      newsId INTEGER NOT NULL REFERENCES news(id), botId TEXT NOT NULL REFERENCES bot_profiles(id),
+      PRIMARY KEY (newsId, botId)
+    );
   `);
     new MigrationRunner(this.db).apply();
   }
@@ -108,7 +120,77 @@ export class Store {
     this.db.close();
   }
 
-  receive(news: News): boolean {
+  botProfiles(): BotProfile[] {
+    return this.db
+      .query<
+        {
+          id: string;
+          name: string;
+          active: number;
+          hidden: number;
+          notifiesAdmins: number;
+        },
+        []
+      >("SELECT id, name, active, hidden, notifiesAdmins FROM bot_profiles ORDER BY rowid")
+      .all()
+      .map((bot) => ({
+        ...bot,
+        active: bot.active === 1,
+        hidden: bot.hidden === 1,
+        notifiesAdmins: bot.notifiesAdmins === 1,
+      }));
+  }
+
+  addBotProfile(id: string, name: string): void {
+    this.db.query("INSERT INTO bot_profiles(id, name) VALUES (?, ?)").run(id, name);
+  }
+
+  updateBotProfile(profile: BotProfile): void {
+    this.db
+      .transaction(() => {
+        if (profile.notifiesAdmins) {
+          this.db.query("UPDATE bot_profiles SET notifiesAdmins = 0 WHERE id <> ?").run(profile.id);
+        }
+        this.db
+          .query(
+            "UPDATE bot_profiles SET name = ?, active = ?, hidden = ?, notifiesAdmins = ? WHERE id = ?",
+          )
+          .run(
+            profile.name,
+            Number(profile.active),
+            Number(profile.hidden),
+            Number(profile.notifiesAdmins),
+            profile.id,
+          );
+        if (!profile.active) {
+          this.db.query("DELETE FROM bot_news_fanout WHERE botId = ?").run(profile.id);
+        }
+      })
+      .immediate();
+  }
+
+  stopPendingDeliveries(): void {
+    this.db
+      .transaction(() => {
+        const error = "Бот был отключён";
+        this.db
+          .query(
+            "UPDATE delivery SET state = 'failed', retryAt = 0, error = ? WHERE state = 'pending'",
+          )
+          .run(error);
+        this.db
+          .query(
+            "UPDATE chat_delivery SET state = 'failed', retryAt = 0, error = ? WHERE state = 'pending'",
+          )
+          .run(error);
+      })
+      .immediate();
+  }
+
+  receive(
+    news: News,
+    { deliver = true, fanout = [] }: { deliver?: boolean; fanout?: string[] } = {},
+  ): boolean {
     const insert = this.db.transaction(() => {
       const result = this.db
         .query("INSERT OR IGNORE INTO news VALUES (?, ?, ?, ?, ?)")
@@ -116,22 +198,44 @@ export class Store {
       if (result.changes === 0) {
         return false;
       }
-      this.db.query("INSERT INTO delivery(id) VALUES (?)").run(news.id);
-      const subscriptions = this.db
-        .query<{ chatId: string; filters: string }, []>(
-          "SELECT chatId, filters FROM chat_subscriptions WHERE enabled = 1",
-        )
-        .all();
-      for (const subscription of subscriptions) {
-        if (matchesNewsFilters(news, parseNewsFilters(subscription.filters))) {
-          this.db
-            .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId) VALUES (?, ?)")
-            .run(news.id, subscription.chatId);
-        }
+      const enqueue = this.db.query("INSERT INTO bot_news_fanout(newsId, botId) VALUES (?, ?)");
+      for (const botId of fanout) {
+        enqueue.run(news.id, botId);
+      }
+      if (deliver) {
+        this.enqueueNews(news);
       }
       return true;
     });
     return insert.immediate();
+  }
+
+  pendingFanout(): (News & { botId: string })[] {
+    return this.db
+      .query<News & { botId: string }, []>(
+        "SELECT n.*, f.botId FROM bot_news_fanout f JOIN news n ON n.id = f.newsId ORDER BY f.newsId LIMIT 100",
+      )
+      .all();
+  }
+
+  finishFanout(newsId: number, botId: string): void {
+    this.db.query("DELETE FROM bot_news_fanout WHERE newsId = ? AND botId = ?").run(newsId, botId);
+  }
+
+  private enqueueNews(news: News): void {
+    this.db.query("INSERT INTO delivery(id) VALUES (?)").run(news.id);
+    const subscriptions = this.db
+      .query<{ chatId: string; filters: string }, []>(
+        "SELECT chatId, filters FROM chat_subscriptions WHERE enabled = 1",
+      )
+      .all();
+    for (const subscription of subscriptions) {
+      if (matchesNewsFilters(news, parseNewsFilters(subscription.filters))) {
+        this.db
+          .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId) VALUES (?, ?)")
+          .run(news.id, subscription.chatId);
+      }
+    }
   }
 
   getSettings(): Settings {
