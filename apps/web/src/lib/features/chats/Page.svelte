@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createTable, getCoreRowModel, getFilteredRowModel } from "@tanstack/table-core";
   import { onMount } from "svelte";
 
   import type { NewsSourceSummary, TelegramChat } from "@catheder/shared";
@@ -10,6 +11,7 @@
   import { Badge } from "$lib/components/ui/badge";
   import { Button } from "$lib/components/ui/button";
   import * as Card from "$lib/components/ui/card";
+  import { Input } from "$lib/components/ui/input";
   import * as Table from "$lib/components/ui/table";
 
   import { Resource } from "../resource.svelte";
@@ -18,6 +20,51 @@
   const chats = new Resource<TelegramChat[]>();
   const sources = new Resource<NewsSourceSummary[]>();
   const addLink = new Resource<string | null>();
+  const helpTitle = $props.id();
+  let name = $state("");
+  let type = $state("");
+  let subscription = $state("");
+  let rights = $state("");
+  const table = createTable<TelegramChat>({
+    data: [],
+    columns: [
+      {
+        id: "name",
+        accessorFn: (chat) => [chat.title, chat.username].join(" "),
+        filterFn: "includesString",
+      },
+      { accessorKey: "type", filterFn: "equalsString" },
+      {
+        id: "subscription",
+        accessorFn: (chat) => (chat.enabled ? "on" : "off"),
+        filterFn: "equalsString",
+      },
+      {
+        id: "rights",
+        accessorFn: (chat) => (chat.block ? "blocked" : chat.canSend ? "allowed" : "denied"),
+        filterFn: "equalsString",
+      },
+    ],
+    state: {},
+    onStateChange: () => undefined,
+    renderFallbackValue: null,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+  });
+  const visibleChats = $derived.by(() => {
+    const columnFilters = [
+      { id: "name", value: name.trim() },
+      { id: "type", value: type },
+      { id: "subscription", value: subscription },
+      { id: "rights", value: rights },
+    ].filter(({ value }) => value !== "");
+    table.setOptions((options) => ({
+      ...options,
+      data: chats.data ?? [],
+      state: { columnFilters },
+    }));
+    return table.getFilteredRowModel().rows.map(({ original }) => original);
+  });
   let selected = $state<TelegramChat | null>(null);
   let helpOpen = $state(false);
   let helpDialog = $state<HTMLDialogElement>();
@@ -56,6 +103,42 @@
 
 <Card.Root class="queue-surface">
   <Card.Content>
+    <div
+      class="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4"
+      role="group"
+      aria-label="Фильтры чатов"
+    >
+      <label class="grid gap-1 text-sm">
+        Чат<Input type="search" bind:value={name} placeholder="Название или @имя" />
+      </label>
+      <label class="grid gap-1 text-sm">
+        Тип<select class="h-8 rounded-md border bg-background px-2" bind:value={type}>
+          <option value="">Все типы</option><option value="group">Группа</option><option
+            value="supergroup"
+          >
+            Супергруппа
+          </option><option value="channel">Канал</option><option value="private">Личный чат</option>
+        </select>
+      </label>
+      <label class="grid gap-1 text-sm">
+        Права<select class="h-8 rounded-md border bg-background px-2" bind:value={rights}>
+          <option value="">Все права</option><option value="allowed">Можно писать</option><option
+            value="denied"
+          >
+            Нет прав
+          </option><option value="blocked">Заблокирован</option>
+        </select>
+      </label>
+      <label class="grid gap-1 text-sm">
+        Подписка<select class="h-8 rounded-md border bg-background px-2" bind:value={subscription}>
+          <option value="">Все подписки</option><option value="on">Включена</option><option
+            value="off"
+          >
+            Выключена
+          </option>
+        </select>
+      </label>
+    </div>
     {#if chats.error && chats.data !== null}
       <p class="stale-note" role="status">
         Не удалось обновить список. Показаны последние полученные данные.
@@ -94,7 +177,7 @@
               </Table.Cell>
             </Table.Row>
           {:else}
-            {#each chats.data as chat (chat.id)}
+            {#each visibleChats as chat (chat.id)}
               <Table.Row>
                 <Table.Cell data-label="Чат">
                   <strong>
@@ -132,6 +215,12 @@
                   {new Date(chat.updatedAt).toLocaleString("ru-RU")}
                 </Table.Cell>
               </Table.Row>
+            {:else}
+              <Table.Row>
+                <Table.Cell colspan={6} class="py-6 text-center text-muted-foreground">
+                  По выбранным фильтрам чатов нет.
+                </Table.Cell>
+              </Table.Row>
             {/each}
           {/if}
         </Table.Body>
@@ -154,12 +243,13 @@
 {#if helpOpen}
   <dialog
     class="help-dialog"
+    aria-labelledby={helpTitle}
     bind:this={helpDialog}
     onclose={() => {
       helpOpen = false;
     }}
   >
-    <h2>Подключение чата</h2>
+    <h2 id={helpTitle}>Подключение чата</h2>
     <p>
       Добавь бота в группу или канал в Telegram и разреши ему отправлять сообщения. Чат появится
       здесь после события от Telegram.

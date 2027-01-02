@@ -19,6 +19,7 @@
   let helpOpen = $state(false);
   let busy = $state(false);
   let message = $state("");
+  let inviteFailed = $state(false);
   const refresh = () => admins.load(() => panelApi.notificationAdmins());
 
   onMount(() => {
@@ -33,11 +34,13 @@
   });
 
   const invite = async (): Promise<void> => {
+    inviteFailed = false;
     busy = true;
     message = "";
     try {
       url = (await panelApi.inviteAdmin().promise).url;
     } catch {
+      inviteFailed = true;
       message =
         "Не удалось создать ссылку. Проверьте, что активный бот отмечен для уведомлений и у него есть токен.";
     } finally {
@@ -46,6 +49,7 @@
   };
 
   const remove = async (id: string): Promise<void> => {
+    inviteFailed = false;
     busy = true;
     message = "";
     try {
@@ -98,6 +102,12 @@
       </div>
     {/if}
     {#if message}<p class="error-copy" role="alert">{message}</p>{/if}
+    {#if inviteFailed}
+      <div class="flex flex-wrap gap-2">
+        <Button variant="outline" href="#bots">Выбрать бота для уведомлений</Button>
+        <Button variant="ghost" href="#settings">Открыть настройки токена</Button>
+      </div>
+    {/if}
   </Card.Content>
 </Card.Root>
 

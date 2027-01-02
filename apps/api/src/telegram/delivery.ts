@@ -174,7 +174,7 @@ const escapeHtml = (value: string): string =>
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 
-const formatRichNews = (news: News): string => {
+export const formatRichNews = (news: News): string => {
   const paragraphs = news.text
     .slice(0, 24_000)
     .split(/\n+/u)
@@ -203,7 +203,9 @@ const sendQueued = (
   return transport.send(
     target,
     formatNews(job),
-    settings.richNews === true ? formatRichNews(job) : undefined,
+    (store.chatRichNews(target.chatId) ?? settings.richNews) === true
+      ? formatRichNews(job)
+      : undefined,
   );
 };
 

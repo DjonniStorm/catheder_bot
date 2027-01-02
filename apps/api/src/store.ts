@@ -395,6 +395,22 @@ export class Store {
     }
   }
 
+  chatRichNews(chatId: string): boolean | null {
+    const value =
+      this.db
+        .query<{ richNews: number | null }, [string]>(
+          "SELECT richNews FROM chat_subscriptions WHERE chatId = ?",
+        )
+        .get(chatId)?.richNews ?? null;
+    return value === null ? null : value === 1;
+  }
+
+  setChatRichNews(chatId: string, enabled: boolean): void {
+    this.db
+      .query("UPDATE chat_subscriptions SET richNews = ? WHERE chatId = ?")
+      .run(Number(enabled), chatId);
+  }
+
   getSettings(): Settings {
     const row = this.db
       .query<Omit<Settings, "enabled" | "richNews"> & { enabled: number; richNews: number }, []>(

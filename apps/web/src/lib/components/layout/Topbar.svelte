@@ -44,8 +44,12 @@
           }
         }}
       >
-        <Select.Trigger class="max-w-52" aria-label="Выбранный бот">
-          <span class="truncate">Бот · {botName}</span>
+        <Select.Trigger
+          class="w-24 min-w-0 sm:w-36"
+          aria-label={`Выбранный бот: ${botName}`}
+          title={botName}
+        >
+          <span class="truncate">{botName}</span>
         </Select.Trigger>
         <Select.Content align="end">
           <Select.Group>

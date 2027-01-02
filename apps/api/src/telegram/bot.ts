@@ -93,7 +93,7 @@ export class TelegramBot {
     if (chat.type === "private") {
       await this.reply(token, chat.id, callback, message);
     } else if (chat.type === "group" || chat.type === "supergroup") {
-      await this.replyInGroup(token, chat.id, record(update, "message"));
+      await this.replyInGroup(controls, token, chat, record(update, "message"));
     }
   }
 
@@ -118,7 +118,7 @@ export class TelegramBot {
       );
     }
     if (
-      !/^(?:chat:)?(?:resume|pause|latest|filters|include|exclude|sources|grant|revoke)$/u.test(
+      !/^(?:chat:)?(?:resume|pause|latest|filters|include|exclude|sources|grant|revoke|rich|plain)$/u.test(
         action,
       )
     ) {
@@ -211,7 +211,12 @@ export class TelegramBot {
       : null;
   }
 
-  private async replyInGroup(token: string, chatId: string, message: unknown): Promise<void> {
+  private async replyInGroup(
+    controls: ChatControls,
+    token: string,
+    chat: TelegramChat,
+    message: unknown,
+  ): Promise<void> {
     const command = stringValue(message, "text")?.match(/^\/(start|help)(?:@(\w+))?(?:\s|$)/iu);
     if (!command) {
       return;
@@ -220,12 +225,8 @@ export class TelegramBot {
     if (mention !== undefined && !(await this.isMentioned(token, mention))) {
       return;
     }
-    const reply = await this.request(token, "sendMessage", {
-      chat_id: chatId,
-      text: "Я публикую новости кафедры. Админ может включить рассылку для этой группы в панели.",
-    });
-    if (record(reply, "result") !== null) {
-      this.store.markChatWritable(chatId);
+    if (await controls.welcome(chat)) {
+      this.store.markChatWritable(chat.id);
     }
   }
 
@@ -249,7 +250,7 @@ export class TelegramBot {
     const reply = await match(action)
       .with("start", () => this.menu(token, chatId))
       .with("help", () => ({
-        text: "1. Добавь бота в нужную группу или канал.\n2. Разреши отправлять сообщения.\n3. В панели открой чат и включи подписку.\n\nЕсли прав нет, попроси администратора чата.",
+        text: "1. Добавь бота в группу или канал и назначь администратором с правом писать.\n2. Нажми «Включить рассылку» в сообщении бота. В группе кнопки можно открыть командой /help.\n\nВключить рассылку может администратор чата или участник с доступом.",
         buttons: [back],
       }))
       .with("about", () => ({
@@ -304,8 +305,13 @@ export class TelegramBot {
         redirect: "error",
         signal: AbortSignal.timeout(5_000),
       });
-      return response.ok ? await response.json() : null;
+      if (!response.ok) {
+        console.warn(`Telegram ${method}: HTTP ${String(response.status)}`);
+        return null;
+      }
+      return await response.json();
     } catch {
+      console.warn(`Telegram ${method}: ответ не получен`);
       return null;
     }
   }

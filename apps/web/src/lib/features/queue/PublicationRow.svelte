@@ -50,7 +50,7 @@
       {checked}
       disabled={!publication.jobs.some(canRetryDelivery)}
       onCheckedChange={onToggle}
-      aria-label="Выбрать публикацию для повтора"
+      aria-label={`Выбрать для повтора: ${publication.title}`}
     />
     <Button
       variant="ghost"
@@ -91,7 +91,12 @@
     <DropdownMenu.Root>
       <DropdownMenu.Trigger>
         {#snippet child({ props })}
-          <Button {...props} variant="ghost" size="icon-sm" aria-label="Действия с публикацией">
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Действия: ${publication.title}`}
+          >
             <Ellipsis />
           </Button>
         {/snippet}

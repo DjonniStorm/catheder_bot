@@ -117,6 +117,11 @@ const migrations: Migration[] = [
       );
     `,
   },
+  {
+    version: 7,
+    name: "chat-news-format",
+    sql: "ALTER TABLE chat_subscriptions ADD COLUMN richNews INTEGER",
+  },
 ];
 
 export class MigrationRunner {

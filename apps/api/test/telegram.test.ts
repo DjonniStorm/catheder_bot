@@ -52,6 +52,24 @@ test("enforces live chat roles and requires explicit personal opt-in", async () 
     const personal = () => store.listChats().find(({ id }) => id === "7")?.enabled;
     await bot.handle({ update_id: 7, message });
     expect(personal()).toBe(false);
+    await action(10, owner, "chat:filters");
+    expect(calls.at(-1)).toContain("/exclude@test_bot");
+    expect(calls.at(-1)).not.toContain("t.me/");
+    await bot.handle({
+      update_id: 11,
+      message: { chat, from: owner, text: "/exclude@test_bot перенос, отмена" },
+    });
+    expect(store.listChats().find(({ id }) => id === "-10")?.filters.excludeKeywords).toEqual([
+      "перенос",
+      "отмена",
+    ]);
+    await bot.handle({
+      update_id: 12,
+      message: { chat, from: participant, text: "/exclude@test_bot" },
+    });
+    expect(store.listChats().find(({ id }) => id === "-10")?.filters.excludeKeywords).toHaveLength(
+      2,
+    );
     await bot.handle({ update_id: 8, message: { ...message, text: "/subscribe" } });
     expect(personal()).toBe(true);
     await bot.handle({ update_id: 9, message: { ...message, text: "/unsubscribe" } });
@@ -89,7 +107,8 @@ test("handles private commands and explicit group commands without responding to
     await bot.handle({ update_id: 5, message: { ...group, text: "Привет" } });
     expect(calls).toHaveLength(count);
     await bot.handle({ update_id: 6, message: { ...group, text: "/help@test_bot" } });
-    expect(calls.at(-1)).toContain("Админ может включить рассылку");
+    expect(calls.at(-1)).toContain('"callback_data":"chat:resume"');
+    expect(calls.at(-1)).toContain('"callback_data":"chat:latest"');
     await bot.handle({ update_id: 7, message: { ...group, text: "/help@another_bot" } });
     expect(calls.at(-1)).toBe("getMe {}");
     expect(store.listChats().find((chat) => chat.id === "-10")?.canSend).toBe(true);

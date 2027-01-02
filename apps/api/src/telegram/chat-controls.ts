@@ -4,7 +4,7 @@ import type { TelegramChat } from "@catheder/shared";
 
 import { defaultNewsFilters } from "../filters";
 import type { Store } from "../store";
-import { formatNews } from "./delivery";
+import { formatNews, formatRichNews } from "./delivery";
 import { idValue, record, stringValue } from "./updates";
 
 interface Button {
@@ -27,16 +27,15 @@ export class ChatControls {
     private readonly request: Request,
   ) {}
 
-  async welcome(chat: TelegramChat): Promise<void> {
-    const buttons = [
-      { text: "Включить рассылку", callback_data: "chat:resume" },
-      { text: "Настроить фильтры", callback_data: "chat:filters" },
-    ];
-    await this.say(
+  async welcome(chat: TelegramChat): Promise<boolean> {
+    const reply = await this.say(
       chat.id,
-      "Бот подключён. Включите рассылку и при необходимости настройте фильтры.",
-      buttons,
+      chat.enabled
+        ? "Рассылка включена. Новые подходящие новости будут приходить сюда."
+        : "Нажмите «Включить рассылку», чтобы получать новые новости в этом чате.",
+      this.subscriptionButtons(chat, chat.enabled),
     );
+    return record(reply, "result") !== null;
   }
 
   async handle(
@@ -54,6 +53,7 @@ export class ChatControls {
     }
     await match(action)
       .with("resume", "pause", () => this.setEnabled(chat, action === "resume"))
+      .with("rich", "plain", () => this.setFormat(chat, action === "rich"))
       .with("latest", () => this.latest(chat, chat.id))
       .with("filters", () => this.showFilters(chat))
       .with("include", "exclude", "sources", (field) => this.filter(chat, field, argument, chat.id))
@@ -232,24 +232,58 @@ export class ChatControls {
     await this.say(
       chat.id,
       enabled ? "Рассылка включена для новых новостей." : "Рассылка на паузе.",
-      [
-        {
-          text: enabled ? "Пауза рассылки" : "Включить рассылку",
-          callback_data: enabled ? "chat:pause" : "chat:resume",
-        },
-        { text: "Настроить фильтры", callback_data: "chat:filters" },
-        { text: "Последняя новость", callback_data: "chat:latest" },
-      ],
+      this.subscriptionButtons(chat, enabled),
     );
+  }
+
+  private async setFormat(chat: TelegramChat, rich: boolean): Promise<void> {
+    this.store.setChatRichNews(chat.id, rich);
+    await this.say(
+      chat.id,
+      rich
+        ? "Для новых новостей включён Rich-формат."
+        : "Для новых новостей включён обычный формат.",
+      this.subscriptionButtons(chat, chat.enabled),
+    );
+  }
+
+  private subscriptionButtons(chat: TelegramChat, enabled: boolean): Button[] {
+    const rich = this.store.chatRichNews(chat.id) ?? this.store.getSettings().richNews;
+    return [
+      {
+        text: enabled ? "Пауза рассылки" : "Включить рассылку",
+        callback_data: enabled ? "chat:pause" : "chat:resume",
+      },
+      { text: "Настроить фильтры", callback_data: "chat:filters" },
+      { text: "Последняя новость", callback_data: "chat:latest" },
+      {
+        text: rich === true ? "Обычный формат" : "Rich-формат",
+        callback_data: rich === true ? "chat:plain" : "chat:rich",
+      },
+    ];
   }
 
   private async showFilters(chat: TelegramChat): Promise<void> {
     const bot = record(await this.request("getMe", {}), "result");
     const username = stringValue(bot, "username");
+    const suffix = username !== null && /^\w+$/u.test(username) ? `@${username}` : "";
+    if (chat.type !== "channel") {
+      await this.say(
+        chat.id,
+        [
+          "Фильтры этого чата. Отправьте команду прямо сюда:",
+          `/exclude${suffix} перенос, отмена — пропускать новости с этими словами`,
+          `/include${suffix} экзамен, зачёт — оставлять новости хотя бы с одним из этих слов`,
+          `/sources${suffix} все — получать новости со всех источников бота`,
+          "Команда /exclude или /include без слов очищает соответствующий список.",
+        ].join("\n"),
+      );
+      return;
+    }
     if (username !== null && /^\w+$/u.test(username)) {
       await this.request("sendMessage", {
         chat_id: chat.id,
-        text: "Настройте фильтры в личке с ботом.",
+        text: "Откройте настройки в личке и нажмите «Старт», чтобы бот понял, какой канал настраивать.",
         reply_markup: {
           inline_keyboard: [
             [
@@ -277,6 +311,13 @@ export class ChatControls {
     argument: string,
     destination: string,
   ): Promise<void> {
+    if (action === "sources" && !["", "все", "кафедра"].includes(argument.toLowerCase())) {
+      await this.say(
+        destination,
+        "Укажите /sources все или /sources кафедра. Настройки не изменены.",
+      );
+      return;
+    }
     const values = argument
       .split(",")
       .map((value) => value.trim())
@@ -302,6 +343,14 @@ export class ChatControls {
     const news = this.store.latestMatchingNews(
       chat.type === "private" ? defaultNewsFilters : chat.filters,
     );
+    const rich = this.store.chatRichNews(chat.id) ?? this.store.getSettings().richNews;
+    if (chat.block === null && news !== null && rich === true) {
+      await this.request("sendRichMessage", {
+        chat_id: destination,
+        rich_message: { html: formatRichNews(news) },
+      });
+      return;
+    }
     const text =
       chat.block !== null
         ? "Отправка в этот чат заблокирована."
@@ -311,8 +360,8 @@ export class ChatControls {
     await this.say(destination, text);
   }
 
-  private async say(chatId: string, text: string, buttons: Button[] = []): Promise<void> {
-    await this.request("sendMessage", {
+  private say(chatId: string, text: string, buttons: Button[] = []): Promise<unknown> {
+    return this.request("sendMessage", {
       chat_id: chatId,
       text,
       reply_markup: { inline_keyboard: buttons.map((button) => [button]) },

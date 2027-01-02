@@ -43,6 +43,8 @@
   let previewOpen = $state(false);
   let sending = $state(false);
   let error = $state("");
+  let photoPicker = $state<HTMLInputElement | null>(null);
+  let filePicker = $state<HTMLInputElement | null>(null);
   const candidates = $derived(
     bots.filter(
       ({ active, hidden, hasToken, id }) => active && hasToken && (!hidden || id === botId),
@@ -215,23 +217,44 @@
     <section class="grid gap-2">
       <h2 class="font-medium">Вложения</h2>
       <div class="grid gap-3 sm:grid-cols-2">
-        <label class="grid gap-1 text-sm">
-          Фото (JPEG, PNG)<Input
+        <div class="grid gap-1 text-sm">
+          <Input
+            bind:ref={photoPicker}
+            hidden
             type="file"
             accept="image/jpeg,image/png"
             multiple
             disabled={sending}
             onchange={(event) => addFiles(event, "photo")}
           />
-        </label>
-        <label class="grid gap-1 text-sm">
-          Файлы<Input
+          <Button
+            variant="outline"
+            type="button"
+            disabled={sending}
+            onclick={() => photoPicker?.click()}
+          >
+            Добавить фото
+          </Button>
+          <span class="text-muted-foreground">JPEG или PNG</span>
+        </div>
+        <div class="grid content-start gap-1 text-sm">
+          <Input
+            bind:ref={filePicker}
+            hidden
             type="file"
             multiple
             disabled={sending}
             onchange={(event) => addFiles(event, "document")}
           />
-        </label>
+          <Button
+            variant="outline"
+            type="button"
+            disabled={sending}
+            onclick={() => filePicker?.click()}
+          >
+            Прикрепить файлы
+          </Button>
+        </div>
       </div>
       {#if attachments.length > 0}
         <ul class="grid gap-2">

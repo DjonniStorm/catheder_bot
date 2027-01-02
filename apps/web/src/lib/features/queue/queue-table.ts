@@ -76,6 +76,7 @@ export const groupPublications = (jobs: QueueJob[]): Publication[] => {
 export interface QueueFilters {
   title: string;
   recipient: string;
+  kind: "" | "news" | "announcement";
   status: QueueJob["state"] | "";
 }
 
@@ -93,6 +94,11 @@ export class QueueTable {
     data: [],
     columns: [
       { accessorKey: "title", filterFn: "includesString" },
+      {
+        id: "kind",
+        accessorFn: ({ id }) => (id < 0 ? "announcement" : "news"),
+        filterFn: "equalsString",
+      },
       {
         id: "recipient",
         accessorFn: ({ jobs }) => jobs.map(queueRecipient).join("\n"),
@@ -116,6 +122,7 @@ export class QueueTable {
   view(data: Publication[], filters: QueueFilters, requestedPage: number): QueueView {
     const columnFilters = [
       { id: "title", value: filters.title.trim() },
+      { id: "kind", value: filters.kind },
       { id: "recipient", value: filters.recipient.trim() },
       { id: "state", value: filters.status },
     ].filter(({ value }) => value !== "");

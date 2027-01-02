@@ -35,7 +35,7 @@
 
   const queue = new Resource<QueueJob[]>();
   const queueTable = new QueueTable();
-  let filters = $state<QueueFilters>({ title: "", recipient: "", status: "" });
+  let filters = $state<QueueFilters>({ title: "", recipient: "", status: "", kind: "" });
   let history = $state(new URLSearchParams(location.hash.split("?")[1]).get("tab") === "history");
   let page = $state(0);
   let busy = $state(false);
@@ -187,6 +187,20 @@
       </label>
       <label class="grid gap-1 text-sm">
         Чат<Input type="search" bind:value={filters.recipient} oninput={resetPage} />
+      </label>
+      <label class="grid gap-1 text-sm">
+        Тип публикации
+        <select
+          class="h-8 rounded-md border bg-background px-2"
+          bind:value={filters.kind}
+          onchange={resetPage}
+        >
+          <option value="">Все типы</option><option value="news">Новости</option><option
+            value="announcement"
+          >
+            Объявления
+          </option>
+        </select>
       </label>
       <label class="grid gap-1 text-sm">
         Статус
