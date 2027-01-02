@@ -6,6 +6,24 @@ export interface News {
   publishedAt: string | null;
 }
 
+export interface CatalogNews extends News {
+  sourceId: "department";
+}
+
+export interface NewsSourceSummary {
+  id: "department";
+  name: string;
+  url: string;
+  botIds: string[];
+  poll: PollState;
+  intervalMinutes: number | null;
+}
+
+export interface NewsDistribution {
+  deliveries: number;
+  excluded: { chat: string; reason: string }[];
+}
+
 export type DeliveryState = "pending" | "sending" | "sent" | "failed" | "uncertain";
 
 export interface QueueJob extends Omit<News, "text"> {

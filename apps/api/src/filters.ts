@@ -17,7 +17,7 @@ const containsKeyword = (news: News, keyword: string): boolean => {
   return haystack.includes(normalized(keyword));
 };
 
-export const matchesNewsFilters = (news: News, filters: NewsFilters): boolean => {
+export const newsFilterReason = (news: News, filters: NewsFilters): string | null => {
   const include = filters.includeKeywords.filter(Boolean);
   const exclude = filters.excludeKeywords.filter(Boolean);
   return match({
@@ -27,10 +27,10 @@ export const matchesNewsFilters = (news: News, filters: NewsFilters): boolean =>
     hasAllowedSource:
       filters.sources.length === 0 || filters.sources.some((source) => news.url.includes(source)),
   })
-    .with({ hasExcludedKeyword: true }, () => false)
-    .with({ hasIncludedKeyword: false }, () => false)
-    .with({ hasAllowedSource: false }, () => false)
-    .otherwise(() => true);
+    .with({ hasExcludedKeyword: true }, () => "Совпало слово из списка исключений")
+    .with({ hasIncludedKeyword: false }, () => "Нет ни одного слова из фильтра")
+    .with({ hasAllowedSource: false }, () => "Источник не входит в фильтр чата")
+    .otherwise(() => null);
 };
 
 export const parseNewsFilters = (value: string | null): NewsFilters => {

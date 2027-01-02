@@ -1,5 +1,8 @@
 import type {
+  CatalogNews,
+  NewsDistribution,
   NewsFilters,
+  NewsSourceSummary,
   PanelBot,
   PollState,
   QueueJob,
@@ -42,6 +45,44 @@ export class PanelApi {
       "bots",
       async (signal) =>
         unwrapPanelResult(await this.client.api.bots.get({ fetch: { signal } })).bots,
+    );
+  }
+
+  sources(): Task<NewsSourceSummary[]> {
+    return this.read(
+      "sources",
+      async (signal) =>
+        unwrapPanelResult(await this.client.api.sources.get({ fetch: { signal } })).sources,
+    );
+  }
+
+  setDepartmentSource(botId: string, department: boolean): Task<{ department: boolean }> {
+    return panelRequests.run(
+      { key: `bot-source:${botId}`, policy: "exclusive" },
+      async ({ signal }) =>
+        unwrapPanelResult(
+          await this.client.api.bots({ botId }).sources.put({ department }, { fetch: { signal } }),
+        ),
+    );
+  }
+
+  catalog(q: string, page: number): Task<{ items: CatalogNews[]; total: number }> {
+    return this.read("catalog", async (signal) =>
+      unwrapPanelResult(await this.client.api.news.get({ query: { q, page }, fetch: { signal } })),
+    );
+  }
+
+  catalogNews(newsId: number): Task<{ news: CatalogNews; distribution: NewsDistribution }> {
+    return this.read("catalog-news", async (signal) =>
+      unwrapPanelResult(await this.client.api.news({ newsId }).get({ fetch: { signal } })),
+    );
+  }
+
+  sendCatalogNews(newsId: number, chatId: string): Task<{ queued: boolean }> {
+    return panelRequests.run({ key: "catalog-send", policy: "exclusive" }, async ({ signal }) =>
+      unwrapPanelResult(
+        await this.client.api.news({ newsId }).send.post({ chatId }, { fetch: { signal } }),
+      ),
     );
   }
 

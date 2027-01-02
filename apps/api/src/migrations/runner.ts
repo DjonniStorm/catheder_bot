@@ -41,6 +41,27 @@ const migrations: Migration[] = [
     name: "telegram-rich-news",
     sql: "ALTER TABLE bot_settings ADD COLUMN richNews INTEGER NOT NULL DEFAULT 0",
   },
+  {
+    version: 3,
+    name: "department-news-catalog",
+    sql: `
+      CREATE TABLE news_catalog (
+        id INTEGER PRIMARY KEY, url TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
+        publishedAt TEXT, searchTitle TEXT NOT NULL, seenAt TEXT NOT NULL
+      );
+      INSERT INTO news_catalog SELECT id, url, title, text, publishedAt, '', CURRENT_TIMESTAMP FROM news;
+      CREATE TABLE source_baseline (singleton INTEGER PRIMARY KEY CHECK (singleton = 1));
+      CREATE TABLE disabled_bot_sources (botId TEXT PRIMARY KEY REFERENCES bot_profiles(id));
+      CREATE TABLE news_filter_exclusions (
+        newsId INTEGER NOT NULL REFERENCES news(id), chatId TEXT NOT NULL,
+        chat TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (newsId, chatId)
+      );
+      CREATE TABLE catalog_snapshots (
+        catalogId INTEGER NOT NULL, jobId INTEGER PRIMARY KEY REFERENCES news(id)
+      );
+      CREATE INDEX catalog_snapshots_catalog ON catalog_snapshots(catalogId);
+    `,
+  },
 ];
 
 export class MigrationRunner {

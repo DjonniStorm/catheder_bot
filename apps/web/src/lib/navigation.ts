@@ -6,6 +6,8 @@ export const pages = [
   { id: "events", label: "События Telegram" },
   { id: "settings", label: "Настройки Telegram" },
   { id: "bots", label: "Боты" },
+  { id: "sources", label: "Источники" },
+  { id: "news", label: "Новости" },
 ] as const;
 
 export type Page = (typeof pages)[number]["id"];

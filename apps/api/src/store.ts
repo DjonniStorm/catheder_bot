@@ -3,7 +3,9 @@ import { Database } from "bun:sqlite";
 import { isPublicationTarget } from "@catheder/shared";
 import type {
   BotProfile,
+  CatalogNews,
   News,
+  NewsDistribution,
   NewsFilters,
   PollState,
   PollStatus,
@@ -16,7 +18,7 @@ import type {
   TelegramUser,
 } from "@catheder/shared";
 
-import { defaultNewsFilters, matchesNewsFilters, parseNewsFilters } from "./filters";
+import { defaultNewsFilters, newsFilterReason, parseNewsFilters } from "./filters";
 import { MigrationRunner } from "./migrations/runner";
 
 export interface Settings extends Omit<TelegramSettings, "hasToken" | "richNews"> {
@@ -114,6 +116,140 @@ export class Store {
     );
   `);
     new MigrationRunner(this.db).apply();
+    this.indexLegacyCatalog();
+  }
+
+  private indexLegacyCatalog(): void {
+    const records = this.db
+      .query<{ id: number; title: string }, []>(
+        "SELECT id, title FROM news_catalog WHERE searchTitle = ''",
+      )
+      .all();
+    const update = this.db.query("UPDATE news_catalog SET searchTitle = ? WHERE id = ?");
+    for (const { id, title } of records) {
+      update.run(title.toLocaleLowerCase("ru-RU"), id);
+    }
+  }
+
+  sourceReady(): boolean {
+    return this.db.query("SELECT singleton FROM source_baseline").get() !== null;
+  }
+
+  markSourceReady(): void {
+    this.db.run("INSERT OR IGNORE INTO source_baseline VALUES (1)");
+  }
+
+  sourceBotIds(): string[] {
+    return this.db
+      .query<{ id: string }, []>(
+        "SELECT id FROM bot_profiles WHERE id NOT IN (SELECT botId FROM disabled_bot_sources)",
+      )
+      .all()
+      .map(({ id }) => id);
+  }
+
+  setBotSource(botId: string, enabled: boolean): void {
+    if (enabled) {
+      this.db.query("DELETE FROM disabled_bot_sources WHERE botId = ?").run(botId);
+      return;
+    }
+    this.db
+      .transaction(() => {
+        this.db.query("INSERT OR IGNORE INTO disabled_bot_sources VALUES (?)").run(botId);
+        this.db.query("DELETE FROM bot_news_fanout WHERE botId = ?").run(botId);
+      })
+      .immediate();
+  }
+
+  ingestCatalog(
+    news: News,
+    options: { archive: boolean; deliver: boolean; fanout: string[] },
+  ): boolean {
+    return this.db
+      .transaction(() => {
+        const exists = this.catalogNews(news.id) !== null;
+        this.db
+          .query(
+            `INSERT INTO news_catalog VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET url=excluded.url, title=excluded.title, text=excluded.text,
+        publishedAt=excluded.publishedAt, searchTitle=excluded.searchTitle`,
+          )
+          .run(
+            news.id,
+            news.url,
+            news.title,
+            news.text,
+            news.publishedAt,
+            news.title.toLocaleLowerCase("ru-RU"),
+            new Date().toISOString(),
+          );
+        if (exists || options.archive) {
+          return !exists;
+        }
+        return this.receive(news, options);
+      })
+      .immediate();
+  }
+
+  catalogNews(id: number): CatalogNews | null {
+    return this.db
+      .query<CatalogNews, [number]>(
+        "SELECT id, url, title, text, publishedAt, 'department' AS sourceId FROM news_catalog WHERE id = ?",
+      )
+      .get(id);
+  }
+
+  catalog(query: string, page: number): { items: CatalogNews[]; total: number } {
+    const term = query.trim().toLocaleLowerCase("ru-RU");
+    const where = "WHERE instr(searchTitle, ?) > 0 OR ? = ''";
+    const total =
+      this.db
+        .query<{ total: number }, [string, string]>(
+          `SELECT COUNT(*) AS total FROM news_catalog ${where}`,
+        )
+        .get(term, term)?.total ?? 0;
+    const items = this.db
+      .query<CatalogNews, [string, string, number]>(
+        `SELECT id, url, title, text, publishedAt, 'department' AS sourceId FROM news_catalog ${where}
+      ORDER BY COALESCE(publishedAt, seenAt) DESC, id DESC LIMIT 10 OFFSET ?`,
+      )
+      .all(term, term, (page - 1) * 10);
+    return { items, total };
+  }
+
+  distribution(newsId: number): NewsDistribution {
+    const deliveries =
+      this.db
+        .query<{ total: number }, [number, number, number]>(
+          `SELECT (SELECT COUNT(*) FROM delivery WHERE id = ?) +
+              (SELECT COUNT(*) FROM chat_delivery WHERE newsId = ? OR newsId IN
+                (SELECT jobId FROM catalog_snapshots WHERE catalogId = ?)) AS total`,
+        )
+        .get(newsId, newsId, newsId)?.total ?? 0;
+    const excluded = this.db
+      .query<{ chat: string; reason: string }, [number]>(
+        "SELECT chat, reason FROM news_filter_exclusions WHERE newsId = ? ORDER BY chat",
+      )
+      .all(newsId);
+    return { deliveries, excluded };
+  }
+
+  queueCatalogNews(news: CatalogNews, chatId: string): ReturnType<Store["queueForChat"]> {
+    const hash = new Bun.CryptoHasher("sha256")
+      .update(JSON.stringify([news.id, news.title, news.text, news.publishedAt, news.url]))
+      .digest();
+    const snapshotId = hash.readUInt32BE(0) * 2 ** 21 + (hash.readUInt32BE(4) % 2 ** 21);
+    return this.db
+      .transaction(() => {
+        this.db
+          .query("INSERT OR IGNORE INTO news VALUES (?, ?, ?, ?, ?)")
+          .run(snapshotId, news.url, news.title, news.text, news.publishedAt);
+        this.db
+          .query("INSERT OR IGNORE INTO catalog_snapshots VALUES (?, ?)")
+          .run(news.id, snapshotId);
+        return this.queueForChat(snapshotId, chatId);
+      })
+      .immediate();
   }
 
   close(): void {
@@ -230,10 +366,18 @@ export class Store {
       )
       .all();
     for (const subscription of subscriptions) {
-      if (matchesNewsFilters(news, parseNewsFilters(subscription.filters))) {
+      const reason = newsFilterReason(news, parseNewsFilters(subscription.filters));
+      if (reason === null) {
         this.db
           .query("INSERT OR IGNORE INTO chat_delivery(newsId, chatId) VALUES (?, ?)")
           .run(news.id, subscription.chatId);
+      } else {
+        this.db
+          .query(
+            `INSERT INTO news_filter_exclusions
+          SELECT ?, id, COALESCE(title, username, id), ? FROM chats WHERE id = ?`,
+          )
+          .run(news.id, reason, subscription.chatId);
       }
     }
   }

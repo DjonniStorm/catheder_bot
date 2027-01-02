@@ -27,6 +27,7 @@ const app = createApp({
   secret,
   adminPassword: process.env.ADMIN_PASSWORD ?? "",
   secureCookies: process.env.PANEL_SECURE_COOKIES === "1",
+  sourceUrl: process.env.NEWS_SOURCE_URL,
   send: sendMessage,
   requestPoll: () => runtime.requestPoll(),
 }).listen({

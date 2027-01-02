@@ -21,6 +21,8 @@
     events: Radio,
     settings: Settings,
     bots: Bot,
+    sources: Radio,
+    news: ClipboardList,
   };
   const items = pages.map((item) => ({ ...item, icon: icons[item.id] }));
 </script>

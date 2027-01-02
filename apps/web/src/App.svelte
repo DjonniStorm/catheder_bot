@@ -11,10 +11,12 @@
   import Bots from "$lib/features/bots/Page.svelte";
   import Chats from "$lib/features/chats/Page.svelte";
   import Events from "$lib/features/events/Page.svelte";
+  import News from "$lib/features/news/Page.svelte";
   import Overview from "$lib/features/overview/Page.svelte";
   import Queue from "$lib/features/queue/Page.svelte";
   import { Resource } from "$lib/features/resource.svelte";
   import Settings from "$lib/features/settings/Page.svelte";
+  import Sources from "$lib/features/sources/Page.svelte";
   import Users from "$lib/features/users/Page.svelte";
   import { currentBotId, currentPage, pages, selectBot } from "$lib/navigation";
 
@@ -149,6 +151,8 @@
           {:else if page === "chats"}<Chats />
           {:else if page === "users"}<Users />
           {:else if page === "events"}<Events />
+          {:else if page === "sources"}<Sources bots={bots.data ?? []} />
+          {:else if page === "news"}<News />
           {:else if page === "bots"}
             <Bots
               bots={bots.data ?? []}

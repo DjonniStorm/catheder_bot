@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
 import { match } from "ts-pattern";
 
-import type { TelegramSettings } from "@catheder/shared";
+import type { NewsSourceSummary, TelegramSettings } from "@catheder/shared";
 
 import { type BotRegistry, defaultBotId } from "../bots/registry";
 import type { PanelSessions } from "../panel-sessions";
@@ -14,6 +14,7 @@ interface PanelOptions {
   send: SendMessage;
   requestPoll: () => Promise<boolean>;
   sessions: PanelSessions;
+  sourceUrl: string;
 }
 
 const publicSettings = ({ token, chatId, enabled, richNews }: Settings): TelegramSettings => ({
@@ -51,7 +52,7 @@ const filtersBody = t.Object({
   }),
 });
 
-const createPanel = ({ store, bots, send, requestPoll, sessions }: PanelOptions) =>
+const createPanel = ({ store, bots, send, requestPoll, sessions, sourceUrl }: PanelOptions) =>
   new Elysia({ prefix: "/api" })
     .get("/session", ({ request, set }) => {
       set.headers["cache-control"] = "no-store";
@@ -94,6 +95,38 @@ const createPanel = ({ store, bots, send, requestPoll, sessions }: PanelOptions)
       }
     })
     .get("/health", () => ({ status: "ok" as const }))
+    .get("/sources", (): { sources: NewsSourceSummary[] } => ({
+      sources: [
+        {
+          id: "department",
+          name: "Сайт кафедры",
+          url: sourceUrl,
+          botIds: store.sourceBotIds(),
+          poll: store.getPollStatus(),
+          intervalMinutes: store.getPollInterval(),
+        },
+      ],
+    }))
+    .put(
+      "/bots/:botId/sources",
+      ({ params, body, request, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        if (bots.get(params.botId) === null) {
+          return status(404, { error: "Бот не найден" });
+        }
+        store.setBotSource(params.botId, body.department);
+        return body;
+      },
+      { body: t.Object({ department: t.Boolean() }) },
+    )
+    .get("/news", ({ query }) => store.catalog(query.q ?? "", query.page ?? 1), {
+      query: t.Object({
+        q: t.Optional(t.String({ maxLength: 150 })),
+        page: t.Optional(t.Numeric({ minimum: 1, maximum: 100000, multipleOf: 1 })),
+      }),
+    })
     .get("/bots", () => ({ bots: bots.list() }))
     .post(
       "/bots",
@@ -140,6 +173,47 @@ const createPanel = ({ store, bots, send, requestPoll, sessions }: PanelOptions)
         ? status(404, { error: "Бот не найден" })
         : { botStore: selected.store, botProfile: selected.profile };
     })
+    .get(
+      "/news/:newsId",
+      ({ params, botStore, status }) => {
+        const news = store.catalogNews(params.newsId);
+        return news === null
+          ? status(404, { error: "Новость не найдена" })
+          : { news, distribution: botStore.distribution(news.id) };
+      },
+      {
+        params: t.Object({
+          newsId: t.Numeric({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, multipleOf: 1 }),
+        }),
+      },
+    )
+    .post(
+      "/news/:newsId/send",
+      ({ params, body, request, botStore, botProfile, status }) => {
+        if (!hasPanelHeader(request)) {
+          return status(403, { error: "Запрос отклонён" });
+        }
+        if (!botProfile.active) {
+          return status(409, { error: "Бот отключён" });
+        }
+        const news = store.catalogNews(params.newsId);
+        if (news === null) {
+          return status(404, { error: "Новость не найдена" });
+        }
+        return match(botStore.queueCatalogNews(news, body.chatId))
+          .with("queued", () => status(201, { queued: true }))
+          .with("exists", () => status(409, { error: "Эта версия уже в очереди чата" }))
+          .with("invalid-chat", () => status(422, { error: "Чат недоступен для отправки" }))
+          .with("missing-news", () => status(404, { error: "Новость не найдена" }))
+          .exhaustive();
+      },
+      {
+        params: t.Object({
+          newsId: t.Numeric({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER, multipleOf: 1 }),
+        }),
+        body: t.Object({ chatId: t.String({ minLength: 1, maxLength: 100 }) }),
+      },
+    )
     .get("/queue", ({ botStore }) => ({ jobs: botStore.list() }))
     .post(
       "/queue/send",

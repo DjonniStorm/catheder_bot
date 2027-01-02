@@ -18,6 +18,7 @@ const newsBody = t.Object({
   title: t.String({ minLength: 1, maxLength: 1000, pattern: "\\S" }),
   text: t.String({ minLength: 1, maxLength: 200_000, pattern: "\\S" }),
   publishedAt: t.Nullable(t.String({ maxLength: 200 })),
+  catalogScan: t.Optional(t.Boolean()),
 });
 
 const pollBody = t.Object({
@@ -25,6 +26,7 @@ const pollBody = t.Object({
   nextCheckAt: t.String({ format: "date-time" }),
   ok: t.Boolean(),
   error: t.Nullable(t.String({ maxLength: 300 })),
+  catalogScan: t.Optional(t.Boolean()),
 });
 
 const verifySecret = (request: Request, secret: string): boolean => {
@@ -47,7 +49,13 @@ const createWebhooks = (options: WebhookOptions) =>
         if (!verifySecret(request, options.secret)) {
           return status(401, { error: "Запрос отклонён" });
         }
-        return { inserted: options.bots.receive(body) };
+        const { catalogScan, ...news } = body;
+        return {
+          inserted: options.bots.receive(
+            news,
+            catalogScan === true && !options.store.sourceReady(),
+          ),
+        };
       },
       { body: newsBody },
     )
@@ -58,6 +66,9 @@ const createWebhooks = (options: WebhookOptions) =>
           return status(401, { error: "Запрос отклонён" });
         }
         options.store.recordPoll(body);
+        if (body.catalogScan === true && body.ok) {
+          options.store.markSourceReady();
+        }
         return { accepted: true };
       },
       { body: pollBody },

@@ -6,7 +6,7 @@
   import { type QueueJob, type TelegramChat, isPublicationTarget } from "@catheder/shared";
 
   import { panelApi } from "$lib/api/panel";
-  import { HttpError } from "$lib/api/requests";
+  import { HttpError, type Task } from "$lib/api/requests";
   import LoadState from "$lib/components/layout/LoadState.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -17,7 +17,13 @@
     news,
     onClose,
     onQueued,
-  }: { news: QueueJob; onClose: () => void; onQueued: (name: string) => void } = $props();
+    enqueue = (id, chatId) => panelApi.sendToChat(id, chatId),
+  }: {
+    news: Pick<QueueJob, "id" | "title">;
+    onClose: () => void;
+    onQueued: (name: string) => void;
+    enqueue?: (id: number, chatId: string) => Task<{ queued: boolean }>;
+  } = $props();
   const chats = new Resource<TelegramChat[]>();
   const pageSize = 10;
   let dialog: HTMLDialogElement;
@@ -57,7 +63,7 @@
     submitting = true;
     error = "";
     try {
-      await panelApi.sendToChat(news.id, target.id).promise;
+      await enqueue(news.id, target.id).promise;
       onQueued(chatName(target));
       dialog.close();
     } catch (failure) {

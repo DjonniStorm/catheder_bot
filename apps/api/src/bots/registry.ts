@@ -56,9 +56,13 @@ export class BotRegistry {
     return { id, name, active: true, hidden: false, notifiesAdmins: false, hasToken: false };
   }
 
-  receive(news: News): boolean {
-    const active = this.primary.botProfiles().filter((bot) => bot.active);
-    const inserted = this.primary.receive(news, {
+  receive(news: News, archive = false): boolean {
+    const subscribers = new Set(this.primary.sourceBotIds());
+    const active = this.primary
+      .botProfiles()
+      .filter((bot) => bot.active && subscribers.has(bot.id));
+    const inserted = this.primary.ingestCatalog(news, {
+      archive,
       deliver: active.some(({ id }) => id === defaultBotId),
       fanout: active.filter(({ id }) => id !== defaultBotId).map(({ id }) => id),
     });

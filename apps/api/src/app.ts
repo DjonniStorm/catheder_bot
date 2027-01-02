@@ -16,6 +16,7 @@ interface ApiOptions {
   secret: string;
   adminPassword: string;
   secureCookies?: boolean;
+  sourceUrl?: string;
   requestPoll: () => Promise<boolean>;
 }
 
@@ -33,6 +34,7 @@ const buildApp = (options: ApiOptions) => {
       panelRoutes({
         ...options,
         bots,
+        sourceUrl: options.sourceUrl ?? "https://is.ulstu.ru/news",
         sessions: new PanelSessions(options.adminPassword, options.secureCookies),
       }),
     )
